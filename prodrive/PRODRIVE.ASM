@@ -2052,7 +2052,7 @@ die:
 	int	21h
 
 banner	db	'PRODRIVE 1.0 - a ProDOS directory as a DOS drive, for the PC Transporter', 13, 10
-	db	'(C) 2026 Michele Di Paola - MIT License - github.com/Micheledipaola/EmuBuddy', 13, 10, '$'
+	db	'(C) 2026 Michele Di Paola - MIT License - github.com/Micheledipaola/pct-tools', 13, 10, '$'
 about	db	13, 10
 	db	'PRODRIVE gives MS-DOS a drive letter for a ProDOS directory on the Apple', 13, 10
 	db	'side: DIR, CD, TYPE, COPY in both directions, DEL and RD work on it. It', 13, 10

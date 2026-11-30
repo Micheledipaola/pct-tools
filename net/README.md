@@ -38,7 +38,7 @@ relocates. The resident part holds the name, the device name, the port
 table, the init and poll entries, and the code. See the comments in
 `SLOTIO.S`.
 
-Build: `python3 asm6502.py SLOTIO.S SLOTIO`, then copy the file into
+Build: `python3 asm6502.py SLOTIO.S SLOTIO` (or `./build.sh` at the top), then copy the file into
 `/AEPC/AEPC.DRIVERS` as type `$6D`, aux `$1000`.
 
 ## PCTPKT: packet driver

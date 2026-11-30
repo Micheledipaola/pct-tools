@@ -13,6 +13,7 @@
 ; Usage: PCTPKT [int] [/M:xx:xx:xx:xx:xx:xx]     int: 0x60..0x80, default 0x60
 ;
 ; Assemble: nasm -f bin -o PCTPKT.COM PCTPKT.ASM
+; MIT License. (C) 2026 Michele Di Paola and contributors.
 
 	cpu	186
 	org	100h
@@ -1105,7 +1106,7 @@ mac_set	db	0
 tries	db	0
 
 m_banner db 'PCTPKT 1.0 - packet driver for the PC Transporter (Uthernet II / CoGS)',13,10
-	db	'(c) 2026 Michele Di Paola, with Claude. Needs the SLOTIO bridge driver.',13,10,'$'
+	db	'(C) 2026 Michele Di Paola - MIT License - github.com/Micheledipaola/pct-tools',13,10,'$'
 m_usage	db	'Usage: PCTPKT [0x60..0x80] [/M:xx:xx:xx:xx:xx:xx]',13,10,'$'
 m_inuse	db	'A packet driver is already loaded at that interrupt.',13,10,'$'
 m_noslotio db 'The SLOTIO bridge driver is not loaded. In the PC Transporter',13,10

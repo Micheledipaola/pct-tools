@@ -1,40 +1,52 @@
-# PRODRIVE: a ProDOS directory as an MS-DOS drive
+# PCT Tools
 
-`PRODRIVE.COM` is a small TSR for MS-DOS 4 or later running on the
-Applied Engineering PC Transporter. It maps a drive letter to a ProDOS
-directory:
+Tools for the **Applied Engineering PC Transporter**, the 8086/V30 card for
+the Apple II and Apple IIGS. They run under MS-DOS on the card and work
+through its own 6502 driver (`AEPC.SYSTEM`), so they are meant for real
+hardware. They were developed and tested in the
+[EmuBuddy](https://github.com/Micheledipaola/EmuBuddy) emulator.
 
-    PRODRIVE /VOLUME/DIR [X:] [/Q]
+| Tool | What it does |
+|---|---|
+| [`prodrive/`](prodrive/) | **PRODRIVE.COM**: a ProDOS directory as a DOS drive (`DIR`, `COPY`, `TYPE`, `DEL`...), with ProDOS text files read and written as DOS text |
+| [`net/`](net/) | **SLOTIO** + **PCTPKT.COM**: networking. SLOTIO is an AE device driver that exposes the registers of another slot as PC I/O ports. PCTPKT is a packet driver for an Uthernet II (W5100) or a CoGS card. mTCP, WATTCP and other packet driver programs run on top |
 
-`PRODRIVE` alone shows what it is and how to use it, `PRODRIVE /?` the
-help with the limits listed below. The limits are also shown when it
-installs, unless `/Q` is given.
+## Quick start
 
-It uses no EmuBuddy-specific hardware. It talks to the card's own 6502
-driver (AEPC.SYSTEM) through the same command mailbox as AE's
-TRANSFER.EXE and PCTQUIT.COM. The commands are ProDOS MLI calls:
-CREATE, DESTROY, GET_FILE_INFO, OPEN, READ, WRITE and CLOSE. It should
-therefore work on a real card as well; so far it has been tested only in
-EmuBuddy.
+**Shared ProDOS folder**
 
-What works: `DIR`, `CD`, `TYPE`, `COPY` in both directions, `DEL` (with
-wildcards), `RD`, and opening, reading and writing files from programs.
+    PRODRIVE /VOLUME/DIR E:
 
-Limits, which come from the driver's command set:
+**Network**
 
-- It keeps one ProDOS file open at a time and has no SET_MARK. Files are
-  read in order; a backwards seek reopens the file and skips forward.
-- A file can be written only at its end. Creating a new file or
-  replacing one works; changing bytes in the middle does not.
-- `REN` and `MD` are refused ("Access denied").
-- ProDOS names longer than 8.3 are shown shortened
-  (`APPLEWORKS.SYSTEM` appears as `APPLEWOR.SYS`).
+1. Copy `net/SLOTIO` to `/AEPC/AEPC.DRIVERS` as ProDOS type `$6D`, aux `$1000`.
+2. In the PC Transporter Control Panel choose *Configure Drivers*, then *Load
+   Device Driver*, then `SLOTIO`, and give the slot of the network card.
+3. Choose *Save Configuration*.
+4. In DOS, run `PCTPKT`, then mTCP's `DHCP`, `PING`, `FTP`, `HTGET`, and so on.
 
-Text files: a ProDOS text file (type TXT) is read as DOS text, with each
-CR becoming CR LF. Writing to a TXT file does the reverse: CR LF becomes
-CR, and a lone LF becomes CR. New files named `.TXT` or `.BAT` are created
-as TXT; everything else is created as BIN and copied byte for byte.
-`DIR` shows the ProDOS size of a text file, but a program that opens the
-file sees the size with the LFs added.
+Each folder's README has the details and the limits.
 
-Build: `nasm -f bin -o PRODRIVE.COM PRODRIVE.ASM`. MIT License.
+## Building
+
+Tools needed: `nasm`, plus Python 3 with `py65` for the 6502 driver.
+
+    ./build.sh
+
+The built files (`.COM`, `SLOTIO`) are committed too, so nothing has to be
+built to use them.
+
+## Status
+
+| Tool | EmuBuddy | Real PC Transporter |
+|---|---|---|
+| PRODRIVE | tested | not yet |
+| SLOTIO + PCTPKT with Uthernet II | tested (DHCP, ping, HTTP) | not yet |
+| PCTPKT with CoGS | written to the CoGS technical reference, not yet run | not yet |
+
+Reports from real hardware are welcome.
+
+## License
+
+MIT, see [LICENSE](LICENSE). mTCP, which is not included here, is
+(C) Michael Brutman, GPL v3: <https://www.brutman.com/mTCP/>.
