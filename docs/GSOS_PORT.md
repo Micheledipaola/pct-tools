@@ -1,6 +1,24 @@
 # PCT.GS: the PC Transporter under GS/OS
 
-Status: **design, phase 0**. Nothing here is built yet.
+Status: **phase 1 done** (30 Nov 2026). `gsos/PCT.GS` finds the card, loads
+`AEPCBIOS` through GS/OS and starts the V30. In EmuBuddy under GS/OS (System
+Disk, Italian) the BIOS runs its POST: it fills the BIOS data area (COM 3F8
+and 2F8, LPT 3BC/378/278, 640 KB), writes "LOADING FROM DISK" on the CGA
+screen, then stops at "DISK READ ERROR", because nothing answers its disk
+requests yet. That is phase 2's starting point. Phase 0 is in
+[AEPC_PROTOCOL.md](AEPC_PROTOCOL.md).
+
+Lessons from phase 1:
+
+- **Interrupts off for every card sequence.** GS/OS keeps interrupt
+  sources running (and its disk drivers use slot firmware). An interrupt in
+  the middle of a sequence lets another card take the `$C800` space, and
+  the rest of the sequence is lost. Every sequence is `PHP / SEI`, then the
+  card's `$Cn00` is touched again (`claim`), then `PLP`.
+- **Claim `$C800` again after any GS/OS call.** A `ReadGS` from a 3.5"
+  disk goes through the SmartPort firmware, which takes `$C800`.
+- The BIOS lives at card RAM `$0A0000 + $10000 - length`. The V30 sees it
+  at `F0000-FFFFF`.
 
 ## Goal
 

@@ -75,6 +75,31 @@ and the main loop does the ProDOS calls.
 
 ## 4. The PC ports
 
+### Routing table (card RAM `BF400`)
+
+The card decides from this table whether the 6502 must hear about a port
+access. Port `p` uses the byte at `BF400 + (p & $3FE)`: the low nibble for
+an even port, the high nibble for an odd one. 0 = the dual-ported RAM only;
+even = the 6502 is told and the V30 continues with the value already there;
+odd on a read = the 6502 computes the value and the V30 runs the `IN`
+again. `AEPC.SYSTEM` computes the table at start-up (it is not stored in
+the file). What it writes, for ports 000-1FF:
+
+| Ports | Nibble |
+|---|---|
+| 000-00F (DMA), 022 (hard disk), 040-043 (PIT), 065, 080-083 (DMA pages) | F |
+| 020-021 (PIC) | E |
+| 060 | 6 |
+| 030-031, 061 | 2 |
+| 032-035 | 1 |
+| 064 | A |
+| 0A0 | 3 |
+| all other ports from 010 to 1FF | C |
+
+Ports 200-3FF are still to be captured.
+
+### Handlers
+
 Index tables at `$2AB2` (1024 bytes), handlers at `$2EB2` (read) and `$2F70`
 (write), 95 each. Ports not listed use only the dual-ported RAM (no Apple
 work), or the handler pair `PORT_RD_NONE`/`PORT_WR_NONE` (read `$FF`,
