@@ -1,6 +1,17 @@
 # PCT.GS: the PC Transporter under GS/OS
 
-Status: **phase 1 done** (30 Nov 2026). `gsos/PCT.GS` finds the card, loads
+Status: **phases 1-3 done, clock too** (30 Nov 2026). Under GS/OS, PCT.GS
+boots MS-DOS from `MSDOSVOL` and runs CONFIG.SYS and AUTOEXEC.BAT. APLCLOCK
+gets the date and time from the IIgs clock (`Mon 11-30-2026`), with no Y2K
+patch. DOS then waits for a key: keyboard and screen are phase 4.
+
+Phase 2 is done by polling the card from the main loop. The handler bound
+with `BindInt` comes with phase 5 (it is needed for the timer). Served
+today: DMA 8237 (000-00F, 080-083), hard disk (022, data through DMA
+channel 3), clock (2C0). The geometry the BIOS needs is written at
+`F000:FF99`.
+
+Phase 1 (same day): `gsos/PCT.GS` finds the card, loads
 `AEPCBIOS` through GS/OS and starts the V30. In EmuBuddy under GS/OS (System
 Disk, Italian) the BIOS runs its POST: it fills the BIOS data area (COM 3F8
 and 2F8, LPT 3BC/378/278, 640 KB), writes "LOADING FROM DISK" on the CGA
@@ -146,8 +157,8 @@ checksums and a lower rate. This must be measured on real hardware early
 |---|---|---|
 | 0 | Protocol inventory from the AEPC disassembly → `AEPC_PROTOCOL.md` | every routed port and every service has its description |
 | 1 | Toolchain and skeleton: Merlin 32, an S16 app that finds the card, loads `AEPCBIOS`, writes the routing table and releases the V30 | the V30 runs the BIOS in EmuBuddy under GS/OS 6.0.x |
-| 2 | IRQ and port dispatch with `BindInt`; unknown ports logged | the BIOS POST gets as far as its first disk request |
-| 3 | Disk service through GS/OS | MS-DOS boots from `MSDOSVOL` to `C:\>` |
+| 2 | Port dispatch (polled first; `BindInt` with the timer) | the BIOS POST gets as far as its first disk request — **done** |
+| 3 | Disk service through GS/OS | MS-DOS boots from `MSDOSVOL` — **done** (stops at the first key press) |
 | 4 | Screen (SHR) and keyboard | DOS is usable on the IIgs screen alone, no ColorView |
 | 5 | Timer, clock, speaker, mouse | Windows 3.0 runs with the mouse; `DATE` is right with no APLCLOCK |
 | 6 | Shared folders served by GS/OS FSTs; SLOTIO pass-through for networking | PRODRIVE on an HFS volume; mTCP works |

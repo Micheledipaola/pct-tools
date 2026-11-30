@@ -142,24 +142,41 @@ $213C                 keyboard and retrace again
 
 ## 6. Hard disk (port 022)
 
-The BIOS programs a DMA channel (ports 000-00F, 080-083) with the address
-of its buffer. It writes the parameters into the dual-ported RAM of ports
-023-027, then the command into port 022:
+The BIOS side (INT 13h for DL ≥ 80h, `F000:F926`) does this for function
+2 (read), 3 (write) and 4 (verify):
 
-| Port | Meaning |
+1. **DMA channel 3**: mode `$07` (read: write to memory), `$0B` (write) or
+   `$03` (verify) to port 00B; flip-flop cleared (00C); count
+   `sectors × 512 − 1` to port 007 and address `ES × 16 + BX` to port 006
+   (low, high); the 64 KB page to port 082.
+2. **Parameters** in the dual-ported RAM: 027 = sector count, 024 = drive
+   (DL & 7Fh), 025-026 (one 16-bit `OUT`) = sector number
+   `(cylinder × heads + head) × 17 + sector − 1`.
+3. 023 := 0, then **the function number to port 022**.
+4. **Polls port 023** until it is non-zero: the status is its value − 1
+   (0 = ok). There is no interrupt.
+
+The geometry comes from the BIOS's own bytes at `F000:FF99-FFAE`, which
+the Apple side writes after loading the BIOS (card RAM `AFF99`). For a 16 MB
+`MSDOSVOL`, AEPC writes `15 01 04 11 40 D5 00 00 00 00 03 00 80 80 A0 D0 D0
+D0 05 02 02 02`:
+
+| Address | Value |
 |---|---|
-| 022 | command: 2 = read, 3 = write (1, 4 = other, to be documented) |
-| 023 | status, set when the command ends (0 = ok) |
-| 024 | drive (0 or 1) |
-| 025-026 | first sector (512 bytes), low and high byte |
-| 027 | sector count |
+| FF9A | number of hard disks |
+| FF9B | heads (4) |
+| FF9C | sectors per track (17, `$11`) |
+| FF9D, FF9E | drive 0 last cylinder in INT 13 format: bits 8-9 in bits 6-7 of FF9D, bits 0-7 in FF9E. The BIOS refuses sectors beyond it |
+| FFA1, FFA2 | the same for drive 1 |
+| FF99, FFA3-FFAE | other settings (from `AEPC.CONFIG`; to be documented) |
 
-`HD_SERVICE` maps drive and sector onto the volume files (`MSDOSVOL`, the
-table at `$3CE2`, the partition offsets at `$6AF4`). It turns the sector
-into a byte mark (`sector × 512`), then does `SET_MARK` and `READ`
-(`HD_READ`, `$4187`) or `WRITE` (`HD_WRITE`, `$41B3`) through a buffer in
-Apple memory and the card window. It sets port 023, then raises the PC
-interrupt.
+The cylinder count is the file's size / (4 × 17 × 512). The volume's path
+is in `AEPC.CONFIG` (`/PRODOS32MB/MSDOSVOL` in the test set-up).
+
+On the Apple side, `HD_SERVICE` turns the sector into a byte mark
+(`sector × 512`), does `SET_MARK` and `READ`/`WRITE` through a buffer, and
+moves the data to or from PC memory at the DMA channel 3 address. Then it
+writes the status + 1 into port 023.
 
 ## 7. Clock (port 2C0)
 
@@ -176,7 +193,8 @@ year` (1900 + year), returned as a word:
 | 2C5 | minute |
 
 APLCLOCK reads this port. The ProDOS year has no century, so APLCLOCK needs
-its Y2K patch. **PCT.GS can return the real year** from `ReadTimeHex`.
+its Y2K patch. PCT.GS returns the real year from `ReadTimeHex`, and the
+original APLCLOCK 1.3 then sets the right date.
 
 ## 8. Floppy (ports 3F2-3F5)
 
