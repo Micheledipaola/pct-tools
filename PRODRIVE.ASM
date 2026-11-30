@@ -1817,6 +1817,37 @@ install:
 	mov	dx, e_dos
 	jmp	die
 .dosok:
+	; /? anywhere: the help; /Q anywhere: no notes
+	mov	si, 81h
+.sw:	lodsb
+	cmp	al, 0Dh
+	je	.swend
+	cmp	al, '/'
+	jne	.sw
+	mov	ah, [si]
+	cmp	ah, '?'
+	jne	.swq
+	mov	dx, usage
+	mov	ah, 9
+	int	21h
+	mov	dx, notes
+	mov	ah, 9
+	int	21h
+	mov	ax, 4C00h
+	int	21h
+.swq:	and	ah, 0DFh
+	cmp	ah, 'Q'
+	jne	.sw
+	mov	al, [si+1]		; "/Q" alone, not a volume "/QUEUE"
+	cmp	al, ' '
+	je	.q
+	cmp	al, 0Dh
+	jne	.sw
+.q:	mov	byte [.quiet], 1
+	mov	byte [si-1], ' '	; so the path parser skips it
+	mov	byte [si], ' '
+	jmp	short .sw
+.swend:
 	; arguments: /PATH [X:]
 	mov	si, 81h
 .sk:	lodsb
@@ -1826,7 +1857,17 @@ install:
 	je	.sk
 	cmp	al, '/'
 	je	.path
+	cmp	al, 0Dh
+	jne	.bad
+	mov	dx, about		; no arguments: what it is and how to use it
+	mov	ah, 9
+	int	21h
 	mov	dx, usage
+	mov	ah, 9
+	int	21h
+	mov	ax, 4C00h
+	int	21h
+.bad:	mov	dx, usage
 	jmp	die
 .path:	mov	di, root
 .p:	cmp	al, 'a'
@@ -1969,6 +2010,12 @@ install:
 .prd:	mov	dx, crlf
 	mov	ah, 9
 	int	21h
+	cmp	byte [.quiet], 0
+	jne	.stay
+	mov	dx, notes
+	mov	ah, 9
+	int	21h
+.stay:
 	; free the environment, stay resident
 	mov	es, [2Ch]
 	mov	ah, 49h
@@ -1979,6 +2026,7 @@ install:
 	mov	ax, 3100h
 	int	21h
 .fixed	db	0
+.quiet	db	0
 .last	db	0
 .cds	dd	0
 
@@ -2003,8 +2051,26 @@ die:
 	mov	ax, 4C01h
 	int	21h
 
-banner	db	'PRODRIVE - a ProDOS directory as a DOS drive, for the PC Transporter', 13, 10, '$'
-usage	db	'Usage: PRODRIVE /VOLUME/DIR [E:]', 13, 10, '$'
+banner	db	'PRODRIVE 1.0 - a ProDOS directory as a DOS drive, for the PC Transporter', 13, 10
+	db	'(C) 2026 Michele Di Paola - MIT License - github.com/Micheledipaola/EmuBuddy', 13, 10, '$'
+about	db	13, 10
+	db	'PRODRIVE gives MS-DOS a drive letter for a ProDOS directory on the Apple', 13, 10
+	db	'side: DIR, CD, TYPE, COPY in both directions, DEL and RD work on it. It', 13, 10
+	db	'asks the PC Transporter',39,'s own driver (AEPC.SYSTEM) for the files, so it', 13, 10
+	db	'stays resident in about 9 KB and needs MS-DOS 4 or later.', 13, 10, 13, 10, '$'
+usage	db	'Usage: PRODRIVE /VOLUME/DIR [X:] [/Q]', 13, 10
+	db	'  /VOLUME/DIR  the ProDOS directory to show as a DOS drive', 13, 10
+	db	'  X:           its drive letter (default: the first free one from E:)', 13, 10
+	db	'  /Q           do not show the notes below when installing', 13, 10, 13, 10, '$'
+notes	db	'Notes (limits of the PC Transporter',39,'s ProDOS driver):', 13, 10
+	db	' - REN and MD are refused ("Access denied"): rename with COPY then DEL,', 13, 10
+	db	'   make directories on the Apple side.', 13, 10
+	db	' - Files are written only at their end: new files, COPY over a file and', 13, 10
+	db	'   adding at the end work; changing bytes inside a file does not.', 13, 10
+	db	' - Going back in a file, or using two files of the drive at once, is slow.', 13, 10
+	db	' - Long ProDOS names show as 8.3: APPLEWORKS.SYSTEM is APPLEWOR.SYS.', 13, 10
+	db	' - TXT files are converted (CR <-> CR LF); DIR shows their ProDOS size.', 13, 10
+	db	'PRODRIVE /Q hides these notes, PRODRIVE /? shows them with the help.', 13, 10, '$'
 e_dos	db	'Needs MS-DOS 4 or later.', 13, 10, '$'
 e_long	db	'Path too long.', 13, 10, '$'
 e_dir	db	'Cannot read that ProDOS directory (is the PC Transporter driver running?).', 13, 10, '$'

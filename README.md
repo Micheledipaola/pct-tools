@@ -4,7 +4,11 @@
 Applied Engineering PC Transporter. It maps a drive letter to a ProDOS
 directory:
 
-    PRODRIVE /VOLUME/DIR [E:]
+    PRODRIVE /VOLUME/DIR [X:] [/Q]
+
+`PRODRIVE` alone shows what it is and how to use it, `PRODRIVE /?` the
+help with the limits listed below. The limits are also shown when it
+installs, unless `/Q` is given.
 
 It uses no EmuBuddy-specific hardware. It talks to the card's own 6502
 driver (AEPC.SYSTEM) through the same command mailbox as AE's
