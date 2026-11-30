@@ -1,0 +1,158 @@
+# PCT.GS: the PC Transporter under GS/OS
+
+Status: **design, phase 0**. Nothing here is built yet.
+
+## Goal
+
+Today the PC Transporter is driven by `AEPC.SYSTEM`, a ProDOS 8 program that
+runs on the 6502 side. While the PC runs, the IIgs is a ProDOS 8 machine.
+It has no GS/OS, no HFS or AppleShare volumes, and no Marinetti. It cannot
+use the memory beyond what ProDOS 8 knows.
+
+PCT.GS replaces `AEPC.SYSTEM` with a native 65816 GS/OS program. The card,
+the V30, AE's BIOS and MS-DOS stay as they are. What changes is the Apple
+side: the services the V30 asks for are answered with GS/OS and the
+toolbox. That gives:
+
+- PC disks (`MSDOSVOL`) on any GS/OS volume: ProDOS, HFS, AppleShare, CoGS
+  network disks, SMB through an FST.
+- Shared folders (the PRODRIVE protocol) served by GS/OS FSTs, so long HFS
+  names and network volumes are reachable from DOS.
+- The PC screen drawn on the Super Hi-Res screen, with no ColorView
+  daughterboard.
+- The date and time read from the IIgs clock, so APLCLOCK is no longer
+  needed.
+- Room to grow: the PC in a desktop window, IIgs memory as PC expanded
+  memory (EMS), higher-resolution modes (AppleSqueezer), networking through
+  the IIgs.
+
+AE's BIOS and the user's DOS are not shipped. PCT.GS loads the user's own
+`AEPCBIOS` file, as `AEPC.SYSTEM` does.
+
+## What AEPC.SYSTEM does (to be completed in phase 0)
+
+Known so far, from the EmuBuddy emulation and from PRODRIVE and SLOTIO:
+
+| Part | What it does |
+|---|---|
+| Start | Finds the card (pointer walk through `$CF03`), loads `AEPCBIOS` to card RAM `A0000`, writes the port routing table at `BF400`, releases the V30 (`$CF30/$CF31`) |
+| IRQ | `$215B` → port dispatcher `$21FC`: for each trapped port (`$CF34/35`, direction in `$CF31`) one read and one write handler (tables `$2AB2`, `$2EB2`, `$2F70`), then `$CF32` bit 7 lets the V30 go on |
+| PC interrupts | Vector at `BFFFE`, `$CF31` bit 6. IRQ0 (timer) comes from the 6502 side; the AE IRQ handler acknowledges with `$CF32 = $20` |
+| Main loop | `$210C`: keyboard, then the mailbox dispatcher `$678A` (ProDOS MLI commands `$C0`–`$CC`, quit `$AE`) |
+| Drivers | Relocatable 6502 modules in `AEPC.DRIVERS` (LPT, COM, mouse, ImageWriter, SLOTIO), each with its ports, read/write handlers, init and poll |
+| Configuration | `AEPC.CONFIG`: loaded drivers and their slots, drives, memory |
+| Control Panel | Its own text-mode UI, opened with Shift + Caps Lock ×2 |
+
+Still to be mapped from the disassembly:
+
+- Every routed port, its handler, and which side computes the answer.
+- The disk path: how the BIOS asks for sectors of `MSDOSVOL` and of Apple
+  drives used as PC floppies.
+- The video path on a IIgs without ColorView, if there is one.
+- The keyboard map (`AEPCKEY.GS`) and the scancode protocol.
+- The start-up sequence in detail: memory size, the routing table's initial
+  contents, the BIOS parameters.
+- The format of `AEPC.CONFIG`.
+
+The result goes in `docs/AEPC_PROTOCOL.md`. It is the specification PCT.GS
+is written against.
+
+## Shape of the program
+
+**First form: a full-screen S16 application.** It is launched from the
+Finder and quits back to it. The PC owns the screen while it runs, like
+`AEPC.SYSTEM` today, but GS/OS stays alive underneath. This is the shortest
+path to a working system. It also keeps the GS/OS calls in one place, the
+main loop.
+
+The code is split so that later forms reuse it:
+
+- **core**: card access, IRQ, port dispatch, the service modules (disk,
+  keyboard, timer, clock, mailbox). No screen code.
+- **front-end**: screen and input. Full screen first. Later, a desktop
+  window (PC in a window, next to NDAs). After that, perhaps a background
+  form (Init + CDA/NDA) where the PC keeps running while the Finder is in
+  front.
+
+### Interrupts
+
+The card's IRQ is bound with `BindInt` on VRN `$17` (IRQ.OTHER). The handler
+claims the interrupt only when `$CF32` bit 7 says the card is waiting. It
+follows the rules in Apple's GS/OS Technical Note #9 for sharing `$17` with
+the SCSI Manager.
+
+GS/OS calls are not allowed at interrupt time. So the handler splits the work:
+
+- **fast ports** are answered in the handler: PIC, PIT, keyboard data,
+  status reads, CGA registers.
+- **slow requests** (a disk sector, a file through the mailbox) are queued.
+  The V30 stays stopped, because it waits for `$CF32` anyway. The main loop
+  does the GS/OS call, fills the answer and releases the V30.
+
+### Services
+
+| Service | Under GS/OS |
+|---|---|
+| Hard disk | `MSDOSVOL` (or any image file) opened with GS/OS `Open`; sectors read and written with `SetMark` + `Read`/`Write`. On HFS a volume can exceed ProDOS's 16 MB file limit |
+| Shared folders | The mailbox commands PRODRIVE uses (`$C0`–`$CC`), answered by GS/OS calls on any FST. Later, new commands for long names, `SET_MARK` and rename, which lift PRODRIVE's limits |
+| Timer | 18.2 Hz from a Heartbeat task (60 Hz) or the scan-line interrupt, delivered as PC IRQ0 |
+| Keyboard | Event Manager key events → PC scancodes (map from `AEPCKEY.GS`) |
+| Mouse | Event Manager mouse → the protocol AE's mouse driver gives the PC |
+| Clock | `ReadTimeHex`, given to the BIOS/DOS at start |
+| Speaker | Sound Manager / Ensoniq square wave |
+| Printer, serial | Reimplemented: AE's 6502 drivers cannot run under GS/OS. Serial through the SCC, printing through the Print Manager or the serial port |
+| Network | First, the SLOTIO port pass-through, so PCTPKT works unchanged. Later, a host-side NIC that shares the network with Marinetti |
+| Settings | A dialog (later a CDev) instead of AE's Control Panel; same contents as `AEPC.CONFIG` |
+
+### Screen
+
+Without ColorView the PC's CGA memory (`B8000`) is copied from card RAM to
+Super Hi-Res. The modes match well:
+
+| CGA | SHR |
+|---|---|
+| text 80×25, 8×8 font | 640×200 mode, exact |
+| text 40×25 | 320×200 or 640×200 with doubled glyphs |
+| 320×200, 4 colours | 320 mode with a 4-entry palette, exact |
+| 640×200, 2 colours | 640 mode, exact |
+
+The limit is the card window. Each byte comes through `$CF03`, a 1 MHz slot
+access. Text (4 KB) costs about 8 ms a frame. A full graphics page (16 KB)
+costs about 30 ms. So text refreshes at full rate, while graphics use row
+checksums and a lower rate. This must be measured on real hardware early
+(phase 4).
+
+## Phases
+
+| # | What | Done when |
+|---|---|---|
+| 0 | Protocol inventory from the AEPC disassembly → `AEPC_PROTOCOL.md` | every routed port and every service has its description |
+| 1 | Toolchain and skeleton: Merlin 32, an S16 app that finds the card, loads `AEPCBIOS`, writes the routing table and releases the V30 | the V30 runs the BIOS in EmuBuddy under GS/OS 6.0.x |
+| 2 | IRQ and port dispatch with `BindInt`; unknown ports logged | the BIOS POST gets as far as its first disk request |
+| 3 | Disk service through GS/OS | MS-DOS boots from `MSDOSVOL` to `C:\>` |
+| 4 | Screen (SHR) and keyboard | DOS is usable on the IIgs screen alone, no ColorView |
+| 5 | Timer, clock, speaker, mouse | Windows 3.0 runs with the mouse; `DATE` is right with no APLCLOCK |
+| 6 | Shared folders served by GS/OS FSTs; SLOTIO pass-through for networking | PRODRIVE on an HFS volume; mTCP works |
+| 7 | Beyond AEPC: PC in a window, EMS in IIgs memory, higher-resolution modes | one at a time, by priority |
+
+Every phase is tested headless in EmuBuddy (its card emulation runs any host
+software). Real hardware is checked at the end of phases 1, 3 and 4.
+
+## Tools
+
+- **Merlin 32** (Brutal Deluxe, cross-assembler for Linux/macOS/Windows) builds
+  OMF executables: S16, NDA, CDA, Init, CDev.
+- EmuBuddy with a GS/OS 6.0.x boot disk for the headless tests.
+- The AEPC disassembly as the reference for phase 0.
+
+## Risks
+
+- **Interrupt latency.** Under GS/OS other interrupt sources (AppleTalk,
+  serial, VBL tasks) delay the answer to the V30. Each port trap stops the
+  V30 until it is served, so the PC may be slower than under ProDOS 8.
+  Measure in phase 2.
+- **The screen cost** through the 1 MHz window (see above).
+- **Bank 0 and 1 memory.** GS/OS needs bank 0. The handler and its data must
+  live in a fixed bank, allocated with the Memory Manager as fixed and
+  locked.
+- **Unknowns in AE's BIOS**, until phase 0 is done.

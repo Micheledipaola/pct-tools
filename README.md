@@ -9,6 +9,7 @@ hardware. They were developed and tested in the
 | Tool | What it does |
 |---|---|
 | [`prodrive/`](prodrive/) | **PRODRIVE.COM**: a ProDOS directory as a DOS drive (`DIR`, `COPY`, `TYPE`, `DEL`...), with ProDOS text files read and written as DOS text |
+| [`docs/GSOS_PORT.md`](docs/GSOS_PORT.md) | **PCT.GS** (in design): a native GS/OS host to replace `AEPC.SYSTEM` |
 | [`net/`](net/) | **SLOTIO** + **PCTPKT.COM**: networking. SLOTIO is an AE device driver that exposes the registers of another slot as PC I/O ports. PCTPKT is a packet driver for an Uthernet II (W5100) or a CoGS card. mTCP, WATTCP and other packet driver programs run on top |
 
 ## Quick start
