@@ -43,6 +43,7 @@ volname		times 20 db 0		; /HARD1, for the free space
 blk_lin		db	0, 0, 0		; linear address of blk: lo, mid, hi
 dir_lin		db	0, 0, 0		; ... of dirbuf
 scr_lin		db	0, 0, 0		; ... of scratch
+xbuf_lin	db	0, 0, 0		; ... of xbuf
 
 ; registers of the call
 r_ax		dw	0
@@ -62,16 +63,23 @@ func		db	0
 
 ; the ProDOS file the driver has open (one at a time)
 ao_idx		db	0FFh		; files[] index, FEh = a directory, FFh none
-ao_pos		dw	0, 0		; its position (the driver's mark)
+ao_pos		dw	0, 0		; its position, as DOS counts it
+ao_xlat		db	0		; 1: a ProDOS text file (CR <-> CR LF)
+ao_lf		db	0		; text: a LF owed after a CR
+ao_lastcr	db	0		; text, writing: the last byte was a CR
+xb_cnt		dw	0		; text, reading: raw bytes left in xbuf
+xb_ptr		dw	0
+xr_store	db	0		; xread: 1 store, 0 skip
 
-; open files: path, size, used
+; open files: used, size, text, ProDOS path
 files:
 %rep NFILES
 		db	0				; used
-		dw	0, 0				; size
+		dw	0, 0				; size (as DOS sees it)
+		db	0				; 1: ProDOS text file
 		times PATHLEN db 0			; ProDOS path
 %endrep
-FSIZE		equ	1 + 4 + PATHLEN
+FSIZE		equ	1 + 4 + 1 + PATHLEN
 
 ; search contexts: stamp (0 = free), ProDOS path of the directory
 srchs:
@@ -111,6 +119,7 @@ srch_attr	db	0
 blk		times 300 db 0		; the mailbox command block
 dirbuf		times 512 db 0
 scratch		times 512 db 0
+xbuf		times 512 db 0
 
 ; --------------------------------------------------------------------------
 ; INT 2Fh
@@ -296,6 +305,9 @@ putpath:
 
 ; Close the driver's file, if any.
 ae_close:
+	mov	word [xb_cnt], 0
+	mov	byte [ao_lf], 0
+	mov	byte [ao_lastcr], 0
 	cmp	byte [ao_idx], 0FFh
 	je	.done
 	mov	byte [blk], 0CCh
@@ -754,8 +766,9 @@ fptr:
 	pop	ax
 	ret
 
-; Put the driver's mark of file AL at DX:CX (its path in files[]).
-; CF on error.
+; Put the driver's mark of file AL at DOS position DX:CX (its path in
+; files[]). With [sk_write] set, the position is the file's end: a re-open
+; then runs to the ProDOS end of file. CF on error.
 seek_to:
 	mov	[.idx], al
 	mov	[.lo], cx
@@ -766,17 +779,38 @@ seek_to:
 	ja	.skip
 	jb	.reopen
 	cmp	cx, [ao_pos]
+	je	.done
 	jae	.skip
 .reopen:
 	call	fptr
-	lea	si, [bx+5]
+	lea	si, [bx+6]
+	push	bx
 	call	ae_open
+	pop	bx
 	or	al, al
 	jnz	.err
 	mov	al, [.idx]
 	mov	[ao_idx], al
+	mov	al, [bx+5]
+	mov	[ao_xlat], al
+	cmp	byte [sk_write], 0
+	je	.skip
+	; to the end: raw reads until nothing is left
+.toend:	mov	ah, 0CAh
+	mov	cx, 512
+	mov	bl, [scr_lin+2]
+	mov	dh, [scr_lin+1]
+	mov	dl, [scr_lin]
+	call	ae_rw
+	jc	.err
+	or	ax, ax
+	jnz	.toend
+	mov	ax, [.lo]
+	mov	[ao_pos], ax
+	mov	ax, [.hi]
+	mov	[ao_pos+2], ax
+	jmp	short .done
 .skip:
-	; read forward into scratch
 	mov	ax, [.lo]
 	mov	dx, [.hi]
 	sub	ax, [ao_pos]
@@ -789,13 +823,18 @@ seek_to:
 	jbe	.n
 .chunk:	mov	ax, 512
 .n:	mov	cx, ax
-	mov	ah, 0CAh
+	cmp	byte [ao_xlat], 0
+	je	.raw
+	mov	byte [xr_store], 0
+	call	xread
+	jmp	short .got
+.raw:	mov	ah, 0CAh
 	mov	bl, [scr_lin+2]
 	mov	dh, [scr_lin+1]
 	mov	dl, [scr_lin]
 	call	ae_rw
 	jc	.err
-	or	ax, ax
+.got:	or	ax, ax
 	jz	.err			; past the end
 	add	[ao_pos], ax
 	adc	word [ao_pos+2], 0
@@ -807,6 +846,100 @@ seek_to:
 .idx	db	0
 .lo	dw	0
 .hi	dw	0
+sk_write	db	0
+
+; Read CX bytes of the open ProDOS text file as DOS text (CR -> CR LF):
+; to ES:DI if [xr_store], else just past them. AX = bytes produced.
+xread:
+	xor	bx, bx
+.l:	jcxz	.done
+	cmp	byte [ao_lf], 0
+	je	.nolf
+	mov	byte [ao_lf], 0
+	mov	al, 0Ah
+	call	.put
+	jmp	short .l
+.nolf:	cmp	word [xb_cnt], 0
+	jne	.have
+	push	bx
+	push	cx
+	push	di
+	push	es
+	push	cs
+	pop	es
+	mov	ah, 0CAh
+	mov	cx, 512
+	mov	bl, [xbuf_lin+2]
+	mov	dh, [xbuf_lin+1]
+	mov	dl, [xbuf_lin]
+	call	ae_rw
+	pop	es
+	pop	di
+	pop	cx
+	pop	bx
+	jc	.done
+	or	ax, ax
+	jz	.done
+	mov	[xb_cnt], ax
+	mov	word [xb_ptr], xbuf
+.have:	mov	si, [xb_ptr]
+	mov	al, [si]
+	inc	word [xb_ptr]
+	dec	word [xb_cnt]
+	call	.put
+	cmp	al, 0Dh
+	jne	.l
+	mov	byte [ao_lf], 1
+	jmp	short .l
+.put:	cmp	byte [xr_store], 0
+	je	.ns
+	stosb
+.ns:	inc	bx
+	dec	cx
+	ret
+.done:	mov	ax, bx
+	ret
+
+; The ProDOS text file of the files[] entry at BX: its size as DOS will
+; read it (each CR becomes CR LF) -> e_eof. Reads it once to the end.
+text_size:
+	lea	si, [bx+6]
+	call	ae_open
+	or	al, al
+	jnz	.err
+	mov	byte [ao_idx], 0FDh	; ours, closed below
+	xor	cx, cx			; CRs
+	mov	word [e_eof], 0
+	mov	word [e_eof+2], 0
+.l:	push	cx
+	mov	ah, 0CAh
+	mov	cx, 512
+	mov	bl, [xbuf_lin+2]
+	mov	dh, [xbuf_lin+1]
+	mov	dl, [xbuf_lin]
+	call	ae_rw
+	pop	cx
+	jc	.end
+	or	ax, ax
+	jz	.end
+	add	[e_eof], ax
+	adc	word [e_eof+2], 0
+	push	cx
+	mov	cx, ax
+	mov	si, xbuf
+	xor	dx, dx
+.c:	lodsb
+	cmp	al, 0Dh
+	jne	.nc
+	inc	dx
+.nc:	loop	.c
+	pop	cx
+	add	cx, dx
+	jmp	short .l
+.end:	add	[e_eof], cx
+	adc	word [e_eof+2], 0
+.err:	call	ae_close
+	ret
 
 ; A free files[] index in AL, CF if none
 falloc:
@@ -829,9 +962,22 @@ fill_sft:
 	call	fptr
 	mov	byte [bx], 1
 	mov	si, ppath
-	lea	di, [bx+5]
+	lea	di, [bx+6]
 	mov	cx, PATHLEN
 	rep	movsb
+	mov	byte [bx+5], 0
+	cmp	byte [e_type], 04h	; ProDOS text: DOS sees CR LF
+	jne	.notext
+	mov	byte [bx+5], 1
+	mov	ax, [e_eof]
+	or	ax, [e_eof+2]
+	jz	.notext
+	push	dx
+	push	bx
+	call	text_size
+	pop	bx
+	pop	dx
+.notext:
 	mov	ax, [e_eof]
 	mov	[bx+1], ax
 	mov	ax, [e_eof+2]
@@ -970,6 +1116,7 @@ f_read:
 	pop	es
 	cmp	word [r_cx], 0
 	je	.zero
+	mov	byte [sk_write], 0
 	call	seek_to
 	jc	.err
 	; the DTA
@@ -977,14 +1124,23 @@ f_read:
 	les	si, [si+0Ch]
 	push	cs
 	pop	ds
-	call	lin
+	cmp	byte [ao_xlat], 0
+	je	.raw
+	mov	di, si
+	mov	cx, [r_cx]
+	mov	byte [xr_store], 1
+	call	xread
+	push	cs
+	pop	es
+	jmp	short .got
+.raw:	call	lin
 	push	cs
 	pop	es
 	mov	cx, [r_cx]
 	mov	ah, 0CAh
 	call	ae_rw
 	jc	.err
-	add	[ao_pos], ax
+.got:	add	[ao_pos], ax
 	adc	word [ao_pos+2], 0
 	mov	[r_cx], ax
 	mov	es, [r_es]
@@ -1011,27 +1167,33 @@ f_write:
 	mov	dx, [es:di+17h]
 	; only at the end of the file
 	cmp	cx, [es:di+11h]
-	jne	.no
+	jne	fw_no
 	cmp	dx, [es:di+13h]
-	jne	.no
+	jne	fw_no
 	push	cs
 	pop	es
 	cmp	word [r_cx], 0
 	je	.zero
+	mov	byte [sk_write], 1
 	call	seek_to
-	jc	.err
+	jc	fw_err
 	lds	si, [sda]
 	les	si, [si+0Ch]
 	push	cs
 	pop	ds
-	call	lin
+	cmp	byte [ao_xlat], 0
+	je	.raw
+	call	xwrite
+	jc	fw_err
+	jmp	short .got
+.raw:	call	lin
 	push	cs
 	pop	es
 	mov	cx, [r_cx]
 	mov	ah, 0CBh
 	call	ae_rw
-	jc	.err
-	add	[ao_pos], ax
+	jc	fw_err
+.got:	add	[ao_pos], ax
 	adc	word [ao_pos+2], 0
 	mov	[r_cx], ax
 	mov	es, [r_es]
@@ -1050,11 +1212,66 @@ f_write:
 	mov	[bx+1], cx
 	mov	[bx+3], dx
 .zero:	ret
-.no:	push	cs
+
+; Write [r_cx] DOS text bytes from ES:SI to the open ProDOS text file:
+; CR LF -> CR, a lone LF -> CR. AX = [r_cx] (all of them taken), CF on error.
+xwrite:
+	mov	cx, [r_cx]
+	mov	di, scratch
+.l:	jcxz	.flush
+	mov	al, [es:si]
+	inc	si
+	dec	cx
+	cmp	al, 0Ah
+	jne	.put
+	cmp	byte [ao_lastcr], 0
+	mov	byte [ao_lastcr], 0
+	jne	.l			; CR LF: the CR is enough
+	mov	al, 0Dh
+.put:	mov	byte [ao_lastcr], 0
+	cmp	al, 0Dh
+	jne	.st
+	mov	byte [ao_lastcr], 1
+.st:	mov	[di], al
+	inc	di
+	cmp	di, scratch + 512
+	jb	.l
+	call	.out
+	jc	.e
+	jmp	short .l
+.flush:	call	.out
+	jc	.e
+	mov	ax, [r_cx]
+	clc
+.e:	push	cs
+	pop	es
+	ret
+.out:	push	cx
+	push	si
+	push	es
+	mov	cx, di
+	sub	cx, scratch
+	jcxz	.o0
+	mov	ah, 0CBh
+	mov	bl, [scr_lin+2]
+	mov	dh, [scr_lin+1]
+	mov	dl, [scr_lin]
+	push	cs
+	pop	es
+	call	ae_rw
+	jmp	short .o1
+.o0:	clc
+.o1:	pop	es
+	pop	si
+	pop	cx
+	mov	di, scratch
+	ret
+
+fw_no:	push	cs
 	pop	es
 	mov	word [r_cx], 0
 	jmp	f_denied
-.err:	mov	word [r_cx], 0
+fw_err:	mov	word [r_cx], 0
 	mov	ax, 1Dh			; write fault
 	jmp	fail
 
@@ -1671,6 +1888,9 @@ install:
 	call	setlin
 	mov	si, scratch
 	mov	di, scr_lin
+	call	setlin
+	mov	si, xbuf
+	mov	di, xbuf_lin
 	call	setlin
 	; does the card answer, and is the directory there?
 	mov	si, root

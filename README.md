@@ -25,6 +25,12 @@ Limits, which come from the driver's command set:
 - `REN` and `MD` are refused ("Access denied").
 - ProDOS names longer than 8.3 are shown shortened
   (`APPLEWORKS.SYSTEM` appears as `APPLEWOR.SYS`).
-- Text is not translated: ProDOS text files end their lines with CR only.
+
+Text files: a ProDOS text file (type TXT) is read as DOS text, with each
+CR becoming CR LF. Writing to a TXT file does the reverse: CR LF becomes
+CR, and a lone LF becomes CR. New files named `.TXT` or `.BAT` are created
+as TXT; everything else is created as BIN and copied byte for byte.
+`DIR` shows the ProDOS size of a text file, but a program that opens the
+file sees the size with the LFs added.
 
 Build: `nasm -f bin -o PRODRIVE.COM PRODRIVE.ASM`. MIT License.
