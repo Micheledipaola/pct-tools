@@ -1,6 +1,6 @@
 # PCT.GS: the PC Transporter under GS/OS
 
-Status: **phases 1-4 done** (1 Dec 2026). Under GS/OS, PCT.GS boots
+Status: **phases 1-5 done** (1 Dec 2026). Under GS/OS, PCT.GS boots
 MS-DOS from `MSDOSVOL`. It takes the IIgs keyboard and draws the PC's text
 screen on Super Hi-Res, so DOS is usable on the IIgs's own monitor with no
 Color Switch. The date and time come from the IIgs clock. Quit with
@@ -37,8 +37,16 @@ Open Apple-Control-Q.
 ![CGA 320x200 under PCT.GS](pctgs-g4.png)
 ![CGA 640x200 under PCT.GS, and AEPC with the same test](pctgs-cga.png)
 
-Phase 2 is done by polling the card from the main loop. The handler bound
-with `BindInt` comes with phase 5 (it is needed for the timer). Served
+**Interrupts (phase 5)**: PCT.GS binds a handler with GS/OS `BindInt`
+(VRN `$17`, other slot interrupts) and turns on the card's IRQ (`$80` to
+`$CF31`). The handler serves the V30's port accesses and the timer tick as
+soon as they happen. It keeps the IIgs rules: 8-bit native entry, DBR, D
+and the stack kept, `MSLOT` (`$07F8`) put back, carry clear only when the
+card asked. The clock port (2C0) needs a toolbox call, so for it the
+handler turns the card's IRQ off and leaves the access to the main loop,
+which turns it on again. The main loop still polls the card, as a safety
+net. MS-DOS also boots in EmuBuddy with the polling taken out, so every
+access goes through the handler. Served
 today: DMA 8237 (000-00F, 080-083), hard disk (022, data through DMA
 channel 3), clock (2C0). The geometry the BIOS needs is written at
 `F000:FF99`.
@@ -192,7 +200,7 @@ checksums and a lower rate. This must be measured on real hardware early
 | 2 | Port dispatch (polled first; `BindInt` with the timer) | the BIOS POST gets as far as its first disk request — **done** |
 | 3 | Disk service through GS/OS | MS-DOS boots from `MSDOSVOL` — **done** (stops at the first key press) |
 | 4 | Screen (SHR) and keyboard | DOS is usable on the IIgs screen alone, no Color Switch — **done** (all CGA modes) |
-| 5 | Timer, clock, speaker, mouse; `BindInt` | Windows 3.0 runs with the mouse; `DATE` is right — timer and clock done |
+| 5 | Timer, clock, speaker, mouse; `BindInt` | Windows 3.0 runs with the mouse; `DATE` is right — **done** |
 | 6 | Shared folders served by GS/OS FSTs; SLOTIO pass-through for networking | PRODRIVE on an HFS volume; mTCP works |
 | 7 | Beyond AEPC: PC in a window, EMS in IIgs memory, higher-resolution modes | one at a time, by priority |
 

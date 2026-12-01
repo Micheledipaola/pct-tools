@@ -114,6 +114,7 @@ start    phk
 :run     jsr scralloc
          jsr mouseinit
          jsr routing
+         jsr irqon
 
 * -- run --
          pha
@@ -133,6 +134,7 @@ start    phk
 * main loop: serve the V30's port accesses, the disk, the keyboard and
 * the PC's interrupts. Open Apple + Control + Q stops the V30 and quits.
 mainloop jsr service
+         jsr irqagain
          jsr cgaretrace
          jsr screenupd
          lda hdcmd
@@ -140,11 +142,15 @@ mainloop jsr service
          jsr hddo
 :key     jsr keyin
          bcs :quit
+         php                    ; the interrupt handler shares the 8259 state
+         sei
          jsr kbdfeed
          jsr mousepoll
          jsr picdeliver
-         bra mainloop
-:quit    jsr v30halt
+         plp
+         brl mainloop
+:quit    jsr irqoff
+         jsr v30halt
          sep #$20
          lda oldvideo           ; back to the screen we found
          stal $00C029
@@ -242,6 +248,7 @@ claim    php
          lda slot
          ora #$C0
          sta :rom+2
+         stal $0007F8           ; MSLOT: the card that owns $C800 now
          ldal CLRROM
 :rom     ldal $00C000
          plp
@@ -1223,6 +1230,157 @@ speaker  lda acc_val
 spk_last dw 0
 spk_chg  dw 0
 PCXPIT   = $00CF28
+
+
+* ---------------- the card's interrupt under GS/OS ----------------
+* BindInt on VRN $17 (IRQ.OTHER). The handler serves the V30's routed
+* port accesses and the card timer at once; the clock port (2C0) needs
+* a toolbox call, so for it the card's IRQ is turned off and the main
+* loop serves it, then turns the IRQ on again. The main loop also keeps
+* polling the card, as a safety net.
+* Rules (IIgs firmware reference): enter in 8-bit native mode with
+* interrupts off; keep DBR, D, the speed, the stack and MSLOT ($07F8);
+* return with RTL, carry clear when the interrupt was ours.
+
+irqon    GSOS $2031;bindp       ; BindInt
+         bcs :r
+         lda bindnum
+         sta unbindnum
+         inc irq_bound
+         php
+         sei
+         jsr claim
+         sep #$20
+         lda #$80               ; the card may interrupt the Apple
+         stal CTLSET
+         rep #$20
+         plp
+:r       rts
+
+irqoff   lda irq_bound
+         beq :r
+         php
+         sei
+         jsr claim
+         sep #$20
+         lda #$80
+         stal CTLCLR
+         rep #$20
+         plp
+         GSOS $2032;unbindp     ; UnbindInt
+         stz irq_bound
+:r       rts
+
+* main loop: the deferred access has been served -> IRQ on again
+irqagain lda irq_held
+         beq :r
+         php
+         sei
+         jsr claim
+         sep #$20
+         ldal PWAIT
+         bmi :still             ; not served yet
+         lda #$80
+         stal CTLSET
+         rep #$20
+         stz irq_held
+         plp
+         rts
+:still   rep #$20
+         plp
+:r       rts
+
+         mx %11
+irqh     phb
+         phd
+         php
+         phk
+         plb
+         rep #$30
+         mx %00
+         jsr irqserve
+         sta irq_res
+         sep #$30
+         mx %11
+         lda irq_res            ; read before DBR goes back
+         plp
+         pld
+         plb
+         lsr                    ; carry = not ours
+         rtl
+         mx %00
+
+irqserve sep #$20
+         ldal $0007F8           ; who had $C800
+         sta irq_mslot
+         rep #$20
+         jsr claim
+         sep #$20
+         ldal PWAIT
+         and #$A0
+         bne :ours
+         rep #$20
+         jsr irqmslot
+         lda #1
+         rts
+:ours    rep #$20
+         lda #8                 ; up to 8 accesses in one interrupt
+         sta irq_n
+:loop    sep #$20
+         ldal PWAIT
+         bpl :tick
+         ldal PORTHI            ; the clock port waits for the main loop
+         and #$03
+         cmp #$02
+         bne :serve
+         ldal PORTLO
+         cmp #$C0
+         bne :serve
+         lda #$80
+         stal CTLCLR            ; IRQ off until the main loop has served it
+         rep #$20
+         inc irq_held
+         bra :done
+         mx %10
+:tick    and #$20
+         beq :done8
+:serve   rep #$20
+         mx %00
+         jsr service
+         jsr picdeliver
+         dec irq_n
+         bne :loop
+         bra :done
+:done8   rep #$20
+:done    jsr irqmslot
+         lda #0
+         rts
+
+* give $C800 back to the card that had it
+irqmslot sep #$20
+         ldal CLRROM
+         lda irq_mslot
+         stal $0007F8
+         cmp #$C1
+         bcc :r
+         cmp #$C8
+         bcs :r
+         sta :rom+2
+:rom     ldal $00C000
+:r       rep #$20
+         rts
+
+bindp    dw 3
+bindnum  dw 0
+         dw $0017               ; VRN: other (slot) interrupts
+         adrl irqh
+unbindp  dw 1
+unbindnum dw 0
+irq_bound dw 0
+irq_held dw 0
+irq_res  dw 0
+irq_n    dw 0
+irq_mslot dw 0
 
 * ---------------- 8259 interrupt controller ----------------
 * (mx %11) port 020 write
