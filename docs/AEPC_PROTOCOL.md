@@ -96,7 +96,10 @@ the file). What it writes, for ports 000-1FF:
 | 0A0 | 3 |
 | all other ports from 010 to 1FF | C |
 
-Ports 200-3FF are still to be captured.
+For ports 200-3FF: 2F8-2FE (the mouse driver's COM2) and 300-316 (SLOTIO)
+are F; 3BC/3BE (LPT1) 2; 3D0, 3D2, 3D4, 3D6, 3D8, 3D9 are 2 and 3D1, 3D3,
+3D5, 3D7 are E; 3DD and 3F2-3F7 (floppy) are F. 3DA is 0: the V30 reads
+it from the dual-ported RAM. All the others are C.
 
 ### Handlers
 
@@ -112,14 +115,14 @@ ignore writes).
 | 020-021 | 8259 interrupt controller | `$4B09`, `$4B3E` | `$4A8B`, `$4B1E` |
 | **022** | **hard disk command** (§6) | `$402B` | `$4028` |
 | 023-02B | hard disk parameters (023-027), mailbox (028-02A) | ram | ram |
-| 030 | CGA mode set from tables (AE) | — | `$670A` |
+| 030 | CGA set-up for INT 10h (AE): `$FF` = mode in 032; `< $80` = 6845 registers X, X+1 from 032/033; other = registers `0C-0F` from 032-035 | — | `$670A` |
 | 040-043 | 8253 timer; counter 0 on the card (`$CF28`/`$CF29`), the rest emulated | `$4258`, `$425C`, `$42CD` | `$4254`, `$427F`, `$42D1` |
 | 060-064 | keyboard 8255: data, port B (speaker), port C, status | `$3089`, `$310A`, `$310E`, `$3124` | `$3074`, `$308D`, `$3077` |
 | 080-083 | DMA page registers | — | `$4D0B`-`$4D1D` |
 | 0A0 | NMI mask | `$4B5E` | `$4B62` |
 | **2C0** | **clock**: a read returns the year and fills 2C1-2C5 (§7) | `$66D0` | — |
-| 3D0-3D7 | 6845 CRTC index/data, copied to the card's CGA (`$CF2C/$CF2D`) | `$3826` | `$380F`, `$3816` |
-| 3D8, 3D9 | CGA mode, colour (`$CF2E`, `$CF2F`) | — | `$382A`, `$3889` |
+| 3D0-3D7 | 6845 CRTC index/data, copied to the card's CGA (`$CF2C/$CF2D`); registers 0 and 2 are the card's own (set at a mode change: `$7E/$52` at 80 columns, `$3E/$29` otherwise) | `$3826` | `$380F`, `$3816` |
+| 3D8, 3D9 | CGA mode, colour (`$CF2E`, `$CF2F`). The BIOS writes both with one 16-bit `OUT`. A mode change waits for the vertical sync (`$CF31` bit 3); video stays on | — | `$382A`, `$3889` |
 | 3DA | CGA status: the retrace bits are toggled by the main loop | `$38AC` | — |
 | 3F2, 3F4, 3F5 | NEC 765 floppy controller (§8) | `$51F2`, `$54E0` | `$50E4`, `$51F6`, `$51FD` |
 

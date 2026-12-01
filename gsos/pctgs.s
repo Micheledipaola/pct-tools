@@ -111,7 +111,8 @@ start    phk
          jsr puts
          jsr newline
          jsr geometry
-:run     jsr routing
+:run     jsr scralloc
+         jsr routing
 
 * -- run --
          pha
@@ -131,6 +132,7 @@ start    phk
 * main loop: serve the V30's port accesses, the disk, the keyboard and
 * the PC's interrupts. Open Apple + Control + Q stops the V30 and quits.
 mainloop jsr service
+         jsr cgaretrace
          jsr screenupd
          lda hdcmd
          beq :key
@@ -449,6 +451,18 @@ routetab dw $0000
          dfb $FF
          dw $02C0
          dfb $0F               ; 2C0 only: the clock
+         dw $0030               ; AE's CGA port: mode set and 6845 writes
+         dfb $22
+         dw $03D0               ; CGA: 6845 index (2) and data (E), as AEPC
+         dfb $E2
+         dw $03D2
+         dfb $E2
+         dw $03D4
+         dfb $E2
+         dw $03D6
+         dfb $E2
+         dw $03D8               ; mode, colour
+         dfb $22
          dw $FFFF
 rt_port  dw 0
 
@@ -521,6 +535,10 @@ port1    rep #$10
 
 * write acc_val to acc_port
 portwr   lda acc_port+1
+         cmp #$03
+         bne :p0
+         jmp cgawr
+:p0      lda acc_port+1
          bne :r
          lda acc_port
          cmp #$08
@@ -537,6 +555,8 @@ portwr   lda acc_port+1
          beq :pic0
          cmp #$21
          beq :pic1
+         cmp #$30
+         beq :ae30
          cmp #$80
          bcc :r
          cmp #$84
@@ -561,6 +581,7 @@ portwr   lda acc_port+1
          rts
 :pic0    jmp picw0
 :pic1    jmp picw1
+:ae30    jmp cga30
 :dmach   jsr dmaidx
          lda acc_val
          sta dmaaddr,x
@@ -575,6 +596,10 @@ portrd   lda acc_port+1
          bne :ff
          jmp clock
 :lo      lda acc_port+1
+         cmp #$03
+         bne :lo2
+         jmp cgard
+:lo2     lda acc_port+1
          bne :ff
          lda acc_port
          cmp #$08
@@ -679,6 +704,180 @@ dmaflip  lda dmaff
          rts
          mx %00
 
+
+
+* ---------------- CGA ports, relayed as AEPC does ----------------
+* The card's CGA is written by the 6502 ($CF2C-$CF2F). Registers 0 and 2
+* of the 6845 (horizontal timing) are the card's own: on a mode change
+* they are set for it during the vertical sync. Video stays on.
+         mx %11
+cgawr    lda acc_port
+         cmp #$D8
+         beq :mode
+         cmp #$D9
+         beq :color
+         cmp #$D0
+         bcc :r
+         cmp #$D8
+         bcs :r
+         and #$01
+         bne :data
+         lda acc_val            ; 6845 index
+         sta crtc_idx
+         stal CRTCIDX
+:r       rts
+:data    lda crtc_idx           ; 6845 data
+         beq :r
+         cmp #2
+         beq :r
+         lda acc_val
+         stal CRTCDAT
+         rts
+:color   lda acc_val
+         sta cga_color
+         stal CGACOLOR
+         rts
+:mode    lda acc_val
+         sta cga_pcmode
+         ora #$08
+         sta cga_m79
+         eor cga_card
+         and #$13
+         beq :set
+         rep #$10               ; wait for the next vertical sync
+         mx %10
+         ldx #$4000
+:w1      ldal CTLSET
+         and #$08
+         beq :w2
+         dex
+         bne :w1
+:w2      ldx #$4000
+:w3      ldal CTLSET
+         and #$08
+         bne :sync
+         dex
+         bne :w3
+:sync    sep #$10
+         mx %11
+         lda #0
+         stal CGAMODE
+         stal CRTCIDX
+         lda cga_m79
+         and #$13
+         cmp #$01               ; 80-column text
+         bne :narrow
+         lda #$7E
+         ldx #$52
+         bra :tim
+:narrow  lda #$3E
+         ldx #$29
+:tim     stal CRTCDAT           ; register 0
+         lda #2
+         stal CRTCIDX
+         txa
+         stal CRTCDAT           ; register 2
+         lda crtc_idx
+         stal CRTCIDX
+:set     lda cga_m79
+         sta cga_card
+         stal CGAMODE
+         rts
+
+* reads: 6845 data from the card, the rest from the dual-ported RAM
+cgard    lda acc_port
+         cmp #$D8
+         bcs :dual
+         and #$01
+         beq :dual
+         ldal CRTCDAT
+         rts
+:dual    rep #$10
+         mx %10
+         ldx acc_port
+         ldal DUALRAM,x
+         sep #$10
+         mx %11
+         rts
+         mx %00
+cga_card dw 0
+
+
+* port 030, AE's BIOS (INT 10h) asking the 6502 to program the CGA:
+*   $FF: set mode (number in port 032): all 16 6845 registers from the
+*        table, then the mode and colour registers
+*   < $80: 6845 registers X and X+1 from ports 032, 033
+*   other: 6845 registers $0C-$0F from ports 032-035
+         mx %11
+cga30    lda acc_val
+         bpl :pair
+         cmp #$FF
+         beq :mode
+         ldy #3                 ; registers $0F..$0C from 035..032
+         ldx #$10
+:four    dex
+         txa
+         stal CRTCIDX
+         phx
+         tyx
+         ldal DUALRAM+$32,x
+         plx
+         stal CRTCDAT
+         dey
+         bpl :four
+         stx crtc_idx
+         rts
+:pair    sta crtc_idx
+         stal CRTCIDX
+         ldal DUALRAM+$32
+         stal CRTCDAT
+         lda crtc_idx
+         inc
+         sta crtc_idx
+         stal CRTCIDX
+         ldal DUALRAM+$33
+         stal CRTCDAT
+         rts
+:mode    ldal DUALRAM+$32       ; mode 0-6
+         and #$07
+         cmp #7
+         bcc :m
+         lda #3
+:m       tay
+         lda crtcend,y          ; last byte of the mode's 16 registers
+         tax
+         ldy #$0F
+:reg     tya
+         stal CRTCIDX
+         lda crtctab,x
+         stal CRTCDAT
+         dex
+         dey
+         bpl :reg
+         stz crtc_idx
+         ldal DUALRAM+$32
+         and #$07
+         tay
+         lda modereg,y
+         sta cga_pcmode
+         sta cga_card
+         stal CGAMODE
+         lda #$30
+         cpy #6
+         bcc :c
+         lda #$3F
+:c       sta cga_color
+         stal CGACOLOR
+         rts
+         mx %00
+
+* the card's 6845 values (from AEPC): 40-column text, 80-column text,
+* graphics; and the mode register for BIOS modes 0-6
+crtctab  hex 3E2829051F06191C0207060700000000
+         hex 7E50520A1F06191C0207060700000000
+         hex 3E2829057F0664700201060700000000
+crtcend  hex 0F0F1F1F2F2F2F
+modereg  hex 2C282D292A2E1E
 
 * ---------------- 8259 interrupt controller ----------------
 * (mx %11) port 020 write
@@ -971,14 +1170,21 @@ kq       ds 64
 
 
 * ---------------- the PC's screen on Super Hi-Res ----------------
-* 80 x 25 text in 640 mode, 8 x 8 cells = 640 x 200. Ten times a second
-* the 4000 bytes of the CGA's text page (card RAM B0000) are read and
-* the cells that changed are drawn. The text screen with PCT.GS's
-* messages stays up for the first two seconds.
+* The CGA's memory (card RAM B0000, the PC's B8000) is read ten times a
+* second and drawn on Super Hi-Res in the mode the PC set on port 3D8:
+*   80 x 25 text: 640 mode, 8 x 8 cells       40 x 25 text: 16 x 8 cells
+*   320 x 200 x 4: 320 mode, CGA palettes      640 x 200 x 2: 640 mode
+* Only what changed is drawn. Two copies of the CGA memory (new, old)
+* live in a 32 KB block from the Memory Manager: direct page 8 and 12.
+* PCT.GS's messages stay up for the first two seconds.
 
 SHR      = $E12000
 SCB      = $E19D00
 PAL      = $E19E00
+CRTCIDX  = $00CF2C
+CRTCDAT  = $00CF2D
+CGAMODE  = $00CF2E
+CGACOLOR = $00CF2F
 
 screenupd pha
          pha
@@ -1004,44 +1210,52 @@ screenupd pha
          rts
 :go      lda tnow
          sta tlast
+         jsr scrmode
+         lda smode
+         cmp #2
+         bcs :gfx
+         lda tbytes
          jsr scrread
          jsr cursor
-         jsr scrdraw
+         jsr drawtext
          jmp curdraw
+:gfx     lda #8192+8000
+         jsr scrread
+         jmp drawgfx
+
+* the 32 KB block for the two copies (no bank crossing): dp 8 new, dp 12 old
+scralloc pha                    ; result: handle
+         pha
+         pea 0                  ; size $00008000
+         pea $8000
+         lda userid
+         pha
+         pea $C018              ; locked, fixed, page aligned, one bank
+         pea 0                  ; location: anywhere
+         pea 0
+         TOOL $0902             ; NewHandle
+         pla
+         sta 0
+         pla
+         sta 2
+         bcs :r
+         ldy #2
+         lda [0],y
+         sta 10
+         sta 14
+         lda [0]
+         sta 8
+         clc
+         adc #16384
+         sta 12
+:r       rts
 
 shrinit  sep #$20
          ldal $00C029
          sta oldvideo
          rep #$20
-         ldx #0
-:pal     lda pal640,x
-         stal PAL,x
-         inx
-         inx
-         cpx #32
-         bne :pal
-         ldx #0
-         lda #$8080             ; 640 mode, palette 0
-:scb     stal SCB,x
-         inx
-         inx
-         cpx #200
-         bne :scb
-         ldx #0
-         lda #0
-:clr     stal SHR,x
-         inx
-         inx
-         cpx #32000
-         bne :clr
-         ldx #0
-         lda #$FFFF             ; every cell differs: all drawn
-:inv     sta scrold,x
-         inx
-         inx
-         cpx #4000
-         bne :inv
          lda #$FFFF
+         sta smode              ; no mode yet: scrmode sets one up
          sta curidx
          sep #$20
          lda #$C1               ; Super Hi-Res on
@@ -1049,8 +1263,147 @@ shrinit  sep #$20
          rep #$20
          rts
 
-* the text page into scrnew, 500 bytes per interrupt-off section
-scrread  stz coff
+* mode from the PC's last write to 3D8: 0 text 80, 1 text 40, 2 graphics
+* 320, 3 graphics 640. A new mode: palette, SCBs, clear, draw everything.
+scrmode  lda cga_pcmode
+         and #$0002
+         beq :text
+         lda cga_pcmode
+         and #$0010
+         beq :g320
+         lda #3
+         bra :m
+:g320    lda #2
+         bra :m
+:text    lda cga_pcmode
+         and #$0001
+         eor #$0001             ; 80 columns -> 0, 40 -> 1
+:m       cmp smode
+         beq :pal
+         sta smode
+         jsr modeset
+         rts
+:pal     lda smode              ; graphics: follow the colour register
+         cmp #2
+         bcc :r
+         lda cga_color
+         cmp lastcolor
+         beq :r
+         jsr gfxpal
+:r       rts
+
+modeset  ldx #0                 ; clear the screen
+         lda #0
+:clr     stal SHR,x
+         inx
+         inx
+         cpx #32000
+         bne :clr
+         lda #$8080             ; 640 mode for everything but 320 x 200
+         ldx smode
+         cpx #2
+         bne :s
+         lda #$0000
+:s       ldx #0
+:scb     stal SCB,x
+         inx
+         inx
+         cpx #200
+         bne :scb
+         lda smode
+         cmp #2
+         bcs :gfx
+         ldx #0                 ; text: grey and white
+:pal     lda pal640,x
+         stal PAL,x
+         inx
+         inx
+         cpx #32
+         bne :pal
+         lda #4000              ; text sizes
+         ldx #2
+         ldy smode
+         beq :t80
+         lda #2000
+         ldx #4
+:t80     sta tbytes
+         stx cstep
+         ldy #0                 ; old copy: every cell differs
+         lda #$FFFF
+:inv     sta [12],y
+         iny
+         iny
+         cpy #4000
+         bcc :inv
+         lda #$FFFF
+         sta curidx
+         rts
+:gfx     lda #1
+         sta gfull
+         jmp gfxpal
+
+* graphics palette from the colour register (3D9)
+gfxpal   lda cga_color
+         sta lastcolor
+         ldx #0
+         lda #0
+:z       stal PAL,x
+         inx
+         inx
+         cpx #32
+         bne :z
+         lda smode
+         cmp #3
+         beq :mono
+         lda cga_color          ; 320: background, then the palette's 3
+         and #$000F
+         asl
+         tax
+         lda rgbi,x
+         stal PAL
+         lda cga_color
+         and #$0010             ; intensity
+         lsr
+         sta ctmp
+         lda cga_color
+         and #$0020             ; palette 1: cyan, magenta, white
+         beq :p0
+         lda #3
+         bra :p
+:p0      lda #2                 ; palette 0: green, red, brown
+:p       ora ctmp
+         sta ctmp
+         ldy #2
+:c       lda ctmp
+         asl
+         tax
+         lda rgbi,x
+         tyx
+         stal PAL,x
+         lda ctmp
+         clc
+         adc #2
+         sta ctmp
+         iny
+         iny
+         cpy #8
+         bne :c
+         rts
+:mono    lda cga_color          ; 640: black and the foreground colour
+         and #$000F
+         asl
+         tax
+         lda rgbi,x
+         stal PAL+6
+         stal PAL+14
+         stal PAL+22
+         stal PAL+30
+         rts
+
+* A = bytes of the CGA's memory to read into the new copy, 512 per
+* interrupt-off section
+scrread  sta slen
+         stz coff
 :sect    php
          sei
          jsr claim
@@ -1062,26 +1415,26 @@ scrread  stz coff
          lda #$0B               ; card RAM B0000 = the PC's B8000
          stal PTR2
          rep #$20
-         ldx coff
-         ldy #500
+         ldy coff
+         ldx #512
          sep #$20
 :l       ldal PDATA
-         sta scrnew,x
-         inx
-         dey
+         sta [8],y
+         iny
+         dex
          bne :l
          rep #$20
          plp
          lda coff
          clc
-         adc #500
+         adc #512
          sta coff
-         cmp #4000
+         cmp slen
          bcc :sect
          rts
 
-* cursor position from the BIOS data area (0040:0050, column and row);
-* when it moves, the cells it leaves and enters are drawn again
+* cursor from the BIOS data area (0040:0050, column and row); when it
+* moves, the cells it leaves and enters are drawn again
 cursor   php
          sei
          jsr claim
@@ -1098,62 +1451,78 @@ cursor   php
          sta currow
          rep #$20
          plp
-         lda currow
-         and #$00FF
-         cmp #25
-         bcs :none
-         asl                    ; offset = (row * 80 + column) * 2
-         asl
-         asl
-         asl
-         sta ctmp               ; row * 16
-         asl
-         asl
-         clc
-         adc ctmp               ; row * 80
-         sta ctmp
          lda curcol
          and #$00FF
-         cmp #80
+         sta curcol
+         lda currow
+         and #$00FF
+         sta currow
+         cmp #25
          bcs :none
+         ldx #80
+         lda smode
+         beq :w
+         ldx #40
+:w       stx ctmp
+         lda curcol
+         cmp ctmp
+         bcs :none
+         lda currow             ; (row * columns + column) * 2
+         ldx ctmp
+         jsr mul
          clc
-         adc ctmp
+         adc curcol
          asl
          bra :set
 :none    lda #$FFFF
 :set     cmp curidx
          beq :r
-         ldx curidx
-         cpx #$FFFF
+         ldy curidx
+         cpy #$FFFF
          beq :new
          pha
          lda #$FFFF
-         sta scrold,x           ; draw the old cell again
+         sta [12],y             ; draw the old cell again
          pla
 :new     sta curidx
          cmp #$FFFF
          beq :r
-         tax
+         tay
          lda #$FFFF
-         sta scrold,x
+         sta [12],y
 :r       rts
 
-* compare and draw the cells that changed
-scrdraw  ldx #0
+* A = A * X (small numbers)
+mul      sta mtmp
+         lda #0
+:l       cpx #0
+         beq :r
+         clc
+         adc mtmp
+         dex
+         bra :l
+:r       rts
+
+* compare and draw the text cells that changed
+drawtext ldy #0
          stz drow
          stz dcol
-:cmp     lda scrnew,x
-         cmp scrold,x
+:cmp     lda [8],y
+         cmp [12],y
          beq :same
-         sta scrold,x
-         stx cellx
+         sta [12],y
+         sty celly
+         ldx smode
+         bne :c40
          jsr drawcell
-         ldx cellx
-:same    inx
-         inx
+         bra :drawn
+:c40     jsr drawcell40
+:drawn   ldy celly
+:same    iny
+         iny
          lda dcol
-         inc
-         inc
+         clc
+         adc cstep
          sta dcol
          cmp #160
          bcc :next
@@ -1162,12 +1531,12 @@ scrdraw  ldx #0
          clc
          adc #1280
          sta drow
-:next    cpx #4000
+:next    cpy tbytes
          bcc :cmp
          rts
 
-* A = attribute (high) and character (low); drow + dcol = screen offset
-drawcell sta cellw
+* A = attribute (high) and character (low): cinv, ctab, font row in Y
+cellattr sta cellw
          and #$00FF
          asl
          asl
@@ -1188,15 +1557,19 @@ drawcell sta cellw
 :fg      stz ctab               ; bright foreground: white, else grey
          lda cattr
          and #$0008
-         beq :row
+         beq :r
          lda #512
          sta ctab
-:row     lda drow
+:r       lda drow
          clc
          adc dcol
          sta shroff
          lda #8
          sta crow
+         rts
+
+* 80 columns: a cell is 2 bytes wide
+drawcell jsr cellattr
 :r       lda font,y
          and #$00FF
          eor cinv
@@ -1216,55 +1589,185 @@ drawcell sta cellw
          bne :r
          rts
 
+* 40 columns: each pixel doubled, a cell is 4 bytes wide
+drawcell40 jsr cellattr
+:r       lda font,y
+         and #$00FF
+         eor cinv
+         sta ctmp
+         lsr
+         lsr
+         lsr
+         lsr
+         tax
+         lda dbl,x              ; left half, doubled
+         and #$00FF
+         asl
+         clc
+         adc ctab
+         tax
+         lda expw,x
+         ldx shroff
+         stal SHR,x
+         lda ctmp
+         and #$000F
+         tax
+         lda dbl,x              ; right half, doubled
+         and #$00FF
+         asl
+         clc
+         adc ctab
+         tax
+         lda expw,x
+         ldx shroff
+         stal SHR+2,x
+         lda shroff
+         clc
+         adc #160
+         sta shroff
+         iny
+         dec crow
+         bne :r
+         rts
+
 * the cursor: an underline (rows 6 and 7) in white
 curdraw  lda curidx
          cmp #$FFFF
          beq :r
-         lsr                    ; cell number -> row, column
-         ldx #0
-:div     cmp #80
-         bcc :d
-         sbc #80
-         inx
-         bra :div
-:d       asl
-         sta ctmp               ; column * 2
-         txa                    ; row * 1280
+         lda currow             ; row * 1280
          xba
          asl
          asl
          sta drow
-         txa
+         lda currow
          xba
          clc
          adc drow
+         sta drow
+         lda curcol
+         ldx cstep
+         jsr mul
          clc
-         adc ctmp
+         adc drow
          clc
          adc #6*160
          tax
          lda #$FFFF
          stal SHR,x
          stal SHR+160,x
+         lda smode
+         beq :r
+         stal SHR+2,x
+         stal SHR+162,x
 :r       rts
+
+* graphics: 200 lines of 80 bytes; even lines at 0, odd lines at 8192
+drawgfx  stz gy
+         stz shroff
+         stz gsrc               ; even lines from 0
+         lda #8192
+         sta gsrco              ; odd lines from 8192
+:line    ldy gsrc
+         lda gy
+         and #$0001
+         beq :e
+         ldy gsrco
+:e       lda #80
+         sta gcnt
+:px      lda [8],y
+         and #$00FF
+         sta gb
+         lda gfull
+         bne :chg
+         lda [12],y
+         and #$00FF
+         cmp gb
+         beq :skip
+:chg     sep #$20
+         lda gb
+         sta [12],y
+         rep #$20
+         lda gb
+         asl
+         tax
+         lda smode
+         cmp #3
+         beq :mono
+         lda cga320,x           ; 4 pixels -> 2 bytes of 320 mode
+         bra :st
+:mono    lda expw+512,x         ; 8 pixels -> 2 bytes of 640 mode
+:st      ldx shroff
+         stal SHR,x
+:skip    lda shroff             ; a line of 80 bytes fills 160 on screen
+         clc
+         adc #2
+         sta shroff
+         iny
+         dec gcnt
+         bne :px
+         lda gy
+         and #$0001
+         bne :o
+         sty gsrc
+         bra :n
+:o       sty gsrco
+:n       inc gy
+         lda gy
+         cmp #200
+         bcc :line
+         stz gfull
+         rts
+
+* each line of the CGA's status port 3DA flips (bits 0 and 3), as AEPC
+* does, for programs that wait for the retrace
+cgaretrace php
+         sei
+         jsr claim
+         sep #$20
+         ldal DUALRAM+$3DA
+         eor #$09
+         stal DUALRAM+$3DA
+         rep #$20
+         plp
+         rts
 
 pal640   dw $0000,$0555,$0AAA,$0FFF ; for each pixel position in 640 mode:
          dw $0000,$0555,$0AAA,$0FFF ; black, dark grey, grey, white
          dw $0000,$0555,$0AAA,$0FFF
          dw $0000,$0555,$0AAA,$0FFF
+rgbi     dw $0000,$000A,$00A0,$00AA,$0A00,$0A0A,$0A50,$0AAA ; the CGA's 16
+         dw $0555,$055F,$05F5,$05FF,$0F55,$0F5F,$0FF5,$0FFF ; colours
+dbl      dfb $00,$03,$0C,$0F,$30,$33,$3C,$3F ; 4 pixels -> 8, doubled
+         dfb $C0,$C3,$CC,$CF,$F0,$F3,$FC,$FF
 
 oldvideo dw 0
 shr_on   dw 0
 tnow     dw 0
 tlast    dw 0
 tstart   dw 0
+smode    dw 0
+tbytes   dw 4000
+cstep    dw 2
+lastcolor dw 0
+cga_pcmode dw $0029             ; until the PC writes 3D8: 80 x 25 text
+cga_color dw 0
+cga_m79  dw 0
+crtc_idx dw 0
+gfull    dw 0
+gy       dw 0
+gsrc     dw 0
+gsrco    dw 0
+gcnt     dw 0
+gb       dw 0
+slen     dw 0
+mtmp     dw 0
 curidx   dw 0
 curcol   dw 0
 currow   dw 0
 ctmp     dw 0
 drow     dw 0
 dcol     dw 0
-cellx    dw 0
+celly    dw 0
 cellw    dw 0
 cattr    dw 0
 cinv     dw 0
@@ -1274,8 +1777,7 @@ crow     dw 0
 
  put expw.s
  put font.s
-scrnew   ds 4000
-scrold   ds 4000
+ put cga320.s
 
 * ---------------- hard disk ----------------
 

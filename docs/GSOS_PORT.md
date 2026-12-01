@@ -15,12 +15,27 @@ Open Apple-Control-Q.
   handed to the V30 with its vector at `BFFFE` and `$CF31` bit 6, one at a
   time.
 - **Timer**: the card's PIT tick (`$CF32` bit 5) → IRQ 0. DOS's clock runs.
-- **Screen**: 80×25 text in 640 mode, 8×8 cells (CP437 font from font8x8,
-  public domain, with the missing symbols drawn). Ten times a second the
-  text page is read from card RAM `B0000` (the CGA's own memory, the PC's
-  `B8000`). Only the changed cells are drawn, plus the cursor from the BIOS
-  data area. Grey and white text, inverse video. Graphics modes and 40
-  columns are still to do.
+- **Screen**: all the CGA's modes, drawn on Super Hi-Res from card RAM
+  `B0000` (the CGA's own 16 KB, the PC's `B8000`), ten times a second,
+  only what changed:
+  - 80×25 text in 640 mode with 8×8 cells, 40×25 text with doubled cells.
+    The font is CP437 from font8x8 (public domain), with the missing
+    symbols drawn by hand. Text is grey or white, with inverse video, and
+    the cursor comes from the BIOS data area.
+  - 320×200, 4 colours: 320 mode with the CGA's exact palettes (port 3D9).
+  - 640×200, 2 colours: 640 mode, in the foreground colour.
+
+  The two copies of the CGA memory (32 KB) come from the Memory Manager.
+- **CGA ports, as AEPC handles them**: the mode set comes through AE's port
+  030 (`$FF` = mode in 032; otherwise 6845 registers from 032-035) and the
+  BIOS's 16-bit writes to 3D8/3D9. PCT.GS relays the 6845, the mode and the
+  colour to the card (`$CF2C-$CF2F`). On a mode change it waits for the
+  vertical sync (`$CF31` bit 3) and sets the card's own horizontal timing
+  (6845 registers 0 and 2), so the Color Switch picture keeps working. The
+  retrace bits of 3DA are flipped in the dual-ported RAM.
+
+![CGA 320x200 under PCT.GS](pctgs-g4.png)
+![CGA 640x200 under PCT.GS, and AEPC with the same test](pctgs-cga.png)
 
 Phase 2 is done by polling the card from the main loop. The handler bound
 with `BindInt` comes with phase 5 (it is needed for the timer). Served
@@ -176,7 +191,7 @@ checksums and a lower rate. This must be measured on real hardware early
 | 1 | Toolchain and skeleton: Merlin 32, an S16 app that finds the card, loads `AEPCBIOS`, writes the routing table and releases the V30 | the V30 runs the BIOS in EmuBuddy under GS/OS 6.0.x |
 | 2 | Port dispatch (polled first; `BindInt` with the timer) | the BIOS POST gets as far as its first disk request — **done** |
 | 3 | Disk service through GS/OS | MS-DOS boots from `MSDOSVOL` — **done** (stops at the first key press) |
-| 4 | Screen (SHR) and keyboard | DOS is usable on the IIgs screen alone, no Color Switch — **done** (text modes) |
+| 4 | Screen (SHR) and keyboard | DOS is usable on the IIgs screen alone, no Color Switch — **done** (all CGA modes) |
 | 5 | Timer, clock, speaker, mouse; `BindInt` | Windows 3.0 runs with the mouse; `DATE` is right — timer and clock done |
 | 6 | Shared folders served by GS/OS FSTs; SLOTIO pass-through for networking | PRODRIVE on an HFS volume; mTCP works |
 | 7 | Beyond AEPC: PC in a window, EMS in IIgs memory, higher-resolution modes | one at a time, by priority |
