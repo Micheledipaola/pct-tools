@@ -112,6 +112,7 @@ start    phk
          jsr newline
          jsr geometry
 :run     jsr scralloc
+         jsr mouseinit
          jsr routing
 
 * -- run --
@@ -140,6 +141,7 @@ mainloop jsr service
 :key     jsr keyin
          bcs :quit
          jsr kbdfeed
+         jsr mousepoll
          jsr picdeliver
          bra mainloop
 :quit    jsr v30halt
@@ -443,6 +445,12 @@ routetab dw $0000
          dfb $FF
          dw $0020
          dfb $FF               ; 8259
+         dw $0040               ; 8253: relayed to the card's PIT
+         dfb $FF
+         dw $0042
+         dfb $FF
+         dw $0060               ; 061: speaker (060 stays in the RAM)
+         dfb $20
          dw $0022
          dfb $0F               ; 022 only (023 is polled in the RAM)
          dw $0080
@@ -453,6 +461,14 @@ routetab dw $0000
          dfb $0F               ; 2C0 only: the clock
          dw $0030               ; AE's CGA port: mode set and 6845 writes
          dfb $22
+         dw $02F8               ; COM2: the mouse's 8250
+         dfb $FF
+         dw $02FA
+         dfb $FF
+         dw $02FC
+         dfb $FF
+         dw $02FE
+         dfb $0F
          dw $03D0               ; CGA: 6845 index (2) and data (E), as AEPC
          dfb $E2
          dw $03D2
@@ -536,8 +552,14 @@ port1    rep #$10
 * write acc_val to acc_port
 portwr   lda acc_port+1
          cmp #$03
-         bne :p0
+         bne :p2
          jmp cgawr
+:p2      cmp #$02
+         bne :p0
+         lda acc_port
+         cmp #$F8
+         bcc :r
+         jmp comwr
 :p0      lda acc_port+1
          bne :r
          lda acc_port
@@ -557,6 +579,12 @@ portwr   lda acc_port+1
          beq :pic1
          cmp #$30
          beq :ae30
+         cmp #$40
+         bcc :n40
+         cmp #$44
+         bcc :pit
+:n40     cmp #$61
+         beq :spk
          cmp #$80
          bcc :r
          cmp #$84
@@ -582,6 +610,12 @@ portwr   lda acc_port+1
 :pic0    jmp picw0
 :pic1    jmp picw1
 :ae30    jmp cga30
+:pit     and #$03               ; 040-043 -> $CF28-$CF2B
+         tax
+         lda acc_val
+         stal PCXPIT,x
+         rts
+:spk     jmp speaker
 :dmach   jsr dmaidx
          lda acc_val
          sta dmaaddr,x
@@ -593,8 +627,11 @@ portrd   lda acc_port+1
          bne :lo
          lda acc_port
          cmp #$C0
-         bne :ff
-         jmp clock
+         beq :clk
+         cmp #$F8
+         bcc :ff
+         jmp comrd
+:clk     jmp clock
 :lo      lda acc_port+1
          cmp #$03
          bne :lo2
@@ -612,6 +649,13 @@ portrd   lda acc_port+1
          beq :pic0
          cmp #$21
          beq :pic1
+         cmp #$40
+         bcc :n40
+         cmp #$43
+         bcc :pit
+         beq :ff
+:n40     cmp #$61
+         beq :spk
          cmp #$80
          bcc :ff
          cmp #$84
@@ -621,6 +665,12 @@ portrd   lda acc_port+1
          lda pagemap,x
          tax
          lda dmapage,x
+         rts
+:pit     and #$03               ; the card's PIT counters
+         tax
+         ldal PCXPIT,x
+         rts
+:spk     lda spk_last
          rts
 :pic0    lda pic_rdisr          ; OCW3 chose IRR or ISR
          beq :irr
@@ -878,6 +928,301 @@ crtctab  hex 3E2829051F06191C0207060700000000
          hex 3E2829057F0664700201060700000000
 crtcend  hex 0F0F1F1F2F2F2F
 modereg  hex 2C282D292A2E1E
+
+
+* ---------------- the mouse: a Mouse Systems mouse on COM2 ----------------
+* As AE's MOUSECOM driver: the IIgs mouse is read relative to the centre
+* of its range and put back there; a change becomes a 5-byte Mouse
+* Systems packet ($87 less the buttons, X, Y up, 0, 0), handed to the PC
+* by an 8250 at 2F8-2FE, one byte per IRQ 3.
+
+MCENTER  = 512
+
+mouseinit pea 0                 ; InitMouse: search for the mouse
+         TOOL $1803
+         pea 1                  ; SetMouse: on, no interrupts
+         TOOL $1903
+         pea 0                  ; ClampMouse 0-1023 both ways
+         pea 1023
+         pea 0
+         pea 1023
+         TOOL $1C03
+         jsr mhome
+         lda #5
+         sta m_idx              ; no packet
+         lda #1
+         sta m_iir
+         rts
+
+mhome    pea MCENTER            ; PosMouse to the centre
+         pea MCENTER
+         TOOL $1E03
+         rts
+
+* every pass of the main loop: a packet being sent keeps IRQ 3 coming;
+* otherwise, once a tick, the mouse is read
+mousepoll lda m_idx
+         cmp #5
+         beq :read
+         sep #$20
+         lda #1                 ; data ready
+         sta m_dr
+         lda m_ier              ; receive interrupt on, OUT2 on, none pending
+         and #$01
+         beq :r8
+         lda m_mcr
+         and #$08
+         beq :r8
+         lda m_iir
+         cmp #1
+         bne :r8
+         lda #4
+         sta m_iir
+         lda pic_irr
+         ora #$08
+         sta pic_irr
+:r8      rep #$20
+         rts
+:read    lda tnow
+         cmp m_tick
+         bne :go
+         rts
+:go      sta m_tick
+         pha
+         pha
+         pha
+         TOOL $1703             ; ReadMouse
+         pla                    ; status (high), mode
+         xba
+         sta ms_st
+         pla
+         sec
+         sbc #MCENTER
+         sta m_dy               ; down is positive on the IIgs
+         pla
+         sec
+         sbc #MCENTER
+         sta m_dx
+         lda m_dx
+         ora m_dy
+         beq :nomove
+         jsr mhome
+:nomove  lda m_dx               ; clamp to -128..127
+         jsr clamp8
+         sta m_dx
+         lda #0                 ; Mouse Systems: up is positive
+         sec
+         sbc m_dy
+         jsr clamp8
+         sta m_dy
+         sep #$20
+         lda #$87               ; sync byte, buttons active low
+         sta m_pkt
+         lda ms_st
+         bpl :btn
+         lda #$83               ; button down: left
+         sta m_pkt
+:btn     lda m_dx
+         sta m_pkt+1
+         lda m_dy
+         sta m_pkt+2
+         stz m_pkt+3
+         stz m_pkt+4
+         lda m_pkt              ; nothing new: no packet
+         cmp m_last
+         bne :send
+         lda m_dx
+         ora m_dy
+         beq :none
+:send    lda m_pkt
+         sta m_last
+         rep #$20
+         stz m_idx
+         rts
+:none    rep #$20
+         rts
+
+* A (signed 16 bits) -> -128..127, as a byte in A
+clamp8   bmi :neg
+         cmp #128
+         bcc :r
+         lda #127
+         rts
+:neg     cmp #$FF80
+         bcs :r
+         lda #$FF80
+:r       and #$00FF
+         rts
+
+* the 8250 (mx %11): port in acc_port, value in acc_val
+         mx %11
+comwr    lda acc_port
+         sec
+         sbc #$F8
+         tax
+         lda acc_val
+         cpx #0
+         beq :thr
+         cpx #1
+         beq :ier
+         cpx #3
+         beq :lcr
+         cpx #4
+         beq :mcr
+         rts
+:thr     bit m_lcr
+         bpl :r
+         sta m_dll
+:r       rts
+:ier     bit m_lcr
+         bmi :dlm
+         sta m_ier
+         rts
+:dlm     sta m_dlm
+         rts
+:lcr     sta m_lcr
+         rts
+:mcr     and #$1F
+         sta m_mcr
+         bne :irq
+         stz m_ier              ; MCR 0: the mouse resets
+         stz m_lcr
+         lda #1
+         sta m_iir
+         lda #5
+         sta m_idx
+:irq     lda m_mcrold           ; as AE's driver: IRQ 3 when MCR goes
+         cmp #$05               ; from 5 to 4, dropped when it goes from
+         bne :n1                ; 4 to a value without bits 0 and 2
+         lda m_mcr
+         cmp #$04
+         bne :n1
+         lda pic_irr
+         ora #$08
+         sta pic_irr
+:n1      lda m_mcrold
+         cmp #$04
+         bne :n2
+         lda m_mcr
+         and #$05
+         bne :n2
+         lda pic_irr
+         and #$F7
+         sta pic_irr
+:n2      lda m_mcr
+         sta m_mcrold
+         rts
+
+comrd    lda acc_port
+         sec
+         sbc #$F8
+         tax
+         cpx #0
+         beq :rbr
+         cpx #1
+         beq :ier
+         cpx #2
+         beq :iir
+         cpx #3
+         beq :lcr
+         cpx #4
+         beq :mcr
+         cpx #5
+         beq :lsr
+         lda m_iir              ; MSR: CTS, DSR, DCD
+         bne :msr
+         lda #1
+         sta m_iir
+:msr     lda #$B0
+         rts
+:rbr     bit m_lcr
+         bpl :data
+         lda m_dll
+         rts
+:data    lda m_iir              ; the next byte of the packet
+         cmp #4
+         bne :d1
+         lda #1
+         sta m_iir
+:d1      stz m_dr
+         lda m_idx
+         cmp #5
+         bcs :end
+         tax
+         lda m_pkt,x
+         pha
+         stz m_pkt,x
+         inc m_idx
+         pla
+         rts
+:end     lda #0
+         rts
+:ier     bit m_lcr
+         bpl :ie
+         lda m_dlm
+         rts
+:ie      lda m_ier
+         rts
+:iir     lda m_iir
+         rts
+:lcr     lda #$FF
+         rts
+:mcr     lda m_mcr
+         rts
+:lsr     lda m_iir
+         cmp #6
+         bne :l1
+         lda #1
+         sta m_iir
+:l1      lda m_dr
+         ora #$60
+         rts
+         mx %00
+
+m_idx    dw 5
+m_iir    dw 1
+m_ier    dw 0
+m_lcr    dw 0
+m_mcr    dw 0
+m_mcrold dw 0
+m_dll    dw 0
+m_dlm    dw 0
+m_dr     dw 0
+m_tick   dw 0
+ms_st   dw 0
+m_dx     dw 0
+m_dy     dw 0
+m_last   dw $87
+m_pkt    dfb $87,0,0,0,0,0
+
+
+* port 061 (mx %11): bits 0 (timer 2 gate) and 1 (speaker) go to the
+* card's control register as AEPC writes them (bit 1 inverted); a change
+* of the speaker bit clicks the Apple speaker
+         mx %11
+speaker  lda acc_val
+         eor spk_last
+         sta spk_chg
+         lda acc_val
+         sta spk_last
+         lda spk_chg
+         and #$03
+         beq :r
+         lda acc_val
+         and #$03
+         eor #$02
+         stal CTLSET
+         eor #$03
+         stal CTLCLR
+         lda spk_chg
+         and #$02
+         beq :r
+         ldal $00C030
+:r       rts
+         mx %00
+spk_last dw 0
+spk_chg  dw 0
+PCXPIT   = $00CF28
 
 * ---------------- 8259 interrupt controller ----------------
 * (mx %11) port 020 write
