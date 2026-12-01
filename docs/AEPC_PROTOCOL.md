@@ -242,7 +242,7 @@ line) goes to `BFFFE` in card RAM and `$CF31` bit 6 interrupts the V30.
 - The keyboard path in detail (ADB → scancode, the `AEPCKEY` table format).
 - `AEPC.CONFIG` byte by byte.
 - The video modes on the Apple screen (the IIe/IIgs text mirror without
-  ColorView, if any), and port 030's mode tables.
+  Color Switch, if any), and port 030's mode tables.
 - The hard disk commands other than read and write; the volume table.
 - The driver loader (`$7000-$9700`) and the services it gives drivers
   (`$45A7-$45E3`).

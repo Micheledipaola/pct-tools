@@ -1,9 +1,26 @@
 # PCT.GS: the PC Transporter under GS/OS
 
-Status: **phases 1-3 done, clock too** (30 Nov 2026). Under GS/OS, PCT.GS
-boots MS-DOS from `MSDOSVOL` and runs CONFIG.SYS and AUTOEXEC.BAT. APLCLOCK
-gets the date and time from the IIgs clock (`Mon 11-30-2026`), with no Y2K
-patch. DOS then waits for a key: keyboard and screen are phase 4.
+Status: **phases 1-4 done** (1 Dec 2026). Under GS/OS, PCT.GS boots
+MS-DOS from `MSDOSVOL`. It takes the IIgs keyboard and draws the PC's text
+screen on Super Hi-Res, so DOS is usable on the IIgs's own monitor with no
+Color Switch. The date and time come from the IIgs clock. Quit with
+Open Apple-Control-Q.
+
+![MS-DOS under PCT.GS](pctgs-dos.png)
+
+- **Keyboard**: `$C000` + `$C025` → XT scancodes (US layout; Open Apple +
+  1..0 = F1..F10, Open Apple + key = Alt). One code at a time through port
+  064 and IRQ 1 (the AE BIOS's INT 9 reads port 064, not 060).
+- **8259**: ports 020/021 (ICW1-4, mask, OCW3, EOI); an interrupt is
+  handed to the V30 with its vector at `BFFFE` and `$CF31` bit 6, one at a
+  time.
+- **Timer**: the card's PIT tick (`$CF32` bit 5) → IRQ 0. DOS's clock runs.
+- **Screen**: 80×25 text in 640 mode, 8×8 cells (CP437 font from font8x8,
+  public domain, with the missing symbols drawn). Ten times a second the
+  text page is read from card RAM `B0000` (the CGA's own memory, the PC's
+  `B8000`). Only the changed cells are drawn, plus the cursor from the BIOS
+  data area. Grey and white text, inverse video. Graphics modes and 40
+  columns are still to do.
 
 Phase 2 is done by polling the card from the main loop. The handler bound
 with `BindInt` comes with phase 5 (it is needed for the timer). Served
@@ -47,7 +64,7 @@ toolbox. That gives:
   network disks, SMB through an FST.
 - Shared folders (the PRODRIVE protocol) served by GS/OS FSTs, so long HFS
   names and network volumes are reachable from DOS.
-- The PC screen drawn on the Super Hi-Res screen, with no ColorView
+- The PC screen drawn on the Super Hi-Res screen, with no Color Switch
   daughterboard.
 - The date and time read from the IIgs clock, so APLCLOCK is no longer
   needed.
@@ -77,7 +94,7 @@ Still to be mapped from the disassembly:
 - Every routed port, its handler, and which side computes the answer.
 - The disk path: how the BIOS asks for sectors of `MSDOSVOL` and of Apple
   drives used as PC floppies.
-- The video path on a IIgs without ColorView, if there is one.
+- The video path on a IIgs without the Color Switch, if there is one.
 - The keyboard map (`AEPCKEY.GS`) and the scancode protocol.
 - The start-up sequence in detail: memory size, the routing table's initial
   contents, the BIOS parameters.
@@ -135,7 +152,7 @@ GS/OS calls are not allowed at interrupt time. So the handler splits the work:
 
 ### Screen
 
-Without ColorView the PC's CGA memory (`B8000`) is copied from card RAM to
+Without the Color Switch the PC's CGA memory (`B8000`) is copied from card RAM to
 Super Hi-Res. The modes match well:
 
 | CGA | SHR |
@@ -159,8 +176,8 @@ checksums and a lower rate. This must be measured on real hardware early
 | 1 | Toolchain and skeleton: Merlin 32, an S16 app that finds the card, loads `AEPCBIOS`, writes the routing table and releases the V30 | the V30 runs the BIOS in EmuBuddy under GS/OS 6.0.x |
 | 2 | Port dispatch (polled first; `BindInt` with the timer) | the BIOS POST gets as far as its first disk request — **done** |
 | 3 | Disk service through GS/OS | MS-DOS boots from `MSDOSVOL` — **done** (stops at the first key press) |
-| 4 | Screen (SHR) and keyboard | DOS is usable on the IIgs screen alone, no ColorView |
-| 5 | Timer, clock, speaker, mouse | Windows 3.0 runs with the mouse; `DATE` is right with no APLCLOCK |
+| 4 | Screen (SHR) and keyboard | DOS is usable on the IIgs screen alone, no Color Switch — **done** (text modes) |
+| 5 | Timer, clock, speaker, mouse; `BindInt` | Windows 3.0 runs with the mouse; `DATE` is right — timer and clock done |
 | 6 | Shared folders served by GS/OS FSTs; SLOTIO pass-through for networking | PRODRIVE on an HFS volume; mTCP works |
 | 7 | Beyond AEPC: PC in a window, EMS in IIgs memory, higher-resolution modes | one at a time, by priority |
 

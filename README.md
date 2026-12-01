@@ -9,7 +9,7 @@ hardware. They were developed and tested in the
 | Tool | What it does |
 |---|---|
 | [`prodrive/`](prodrive/) | **PRODRIVE.COM**: a ProDOS directory as a DOS drive (`DIR`, `COPY`, `TYPE`, `DEL`...), with ProDOS text files read and written as DOS text |
-| [`gsos/`](gsos/), [`docs/GSOS_PORT.md`](docs/GSOS_PORT.md) | **PCT.GS** (in progress): a native GS/OS host to replace `AEPC.SYSTEM`. Today it boots MS-DOS from `MSDOSVOL` through GS/OS, with the date from the IIgs clock; keyboard and screen come next |
+| [`gsos/`](gsos/), [`docs/GSOS_PORT.md`](docs/GSOS_PORT.md) | **PCT.GS** (in progress): a native GS/OS host to replace `AEPC.SYSTEM`. Today it boots MS-DOS from `MSDOSVOL` through GS/OS and runs it on the IIgs's own screen and keyboard, with the date from the IIgs clock |
 | [`docs/AEPC_PROTOCOL.md`](docs/AEPC_PROTOCOL.md) | What `AEPC.SYSTEM` does for the V30: start-up, IRQ, every PC port, hard disk, clock, floppy, mailbox |
 | [`tools/dis816.py`](tools/) | 6502/65816 flow-tracing disassembler (Merlin 32 output); with `aepc_cfg.py` it rebuilds a byte-identical source of your own `AEPC.SYSTEM` |
 | [`net/`](net/) | **SLOTIO** + **PCTPKT.COM**: networking. SLOTIO is an AE device driver that exposes the registers of another slot as PC I/O ports. PCTPKT is a packet driver for an Uthernet II (W5100) or a CoGS card. mTCP, WATTCP and other packet driver programs run on top |

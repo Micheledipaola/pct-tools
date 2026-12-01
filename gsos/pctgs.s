@@ -114,6 +114,12 @@ start    phk
 :run     jsr routing
 
 * -- run --
+         pha
+         pha
+         TOOL $2503             ; GetTick: the screen switches 2 s later
+         pla
+         sta tstart
+         pla
          jsr v30run
          ldx #m_run
          jsr puts
@@ -122,19 +128,23 @@ start    phk
          jsr puts
          jsr newline
 
-* main loop: serve the V30's port accesses and the disk until a key
+* main loop: serve the V30's port accesses, the disk, the keyboard and
+* the PC's interrupts. Open Apple + Control + Q stops the V30 and quits.
 mainloop jsr service
+         jsr screenupd
          lda hdcmd
          beq :key
          jsr hddo
-:key     sep #$20
-         ldal $00C000
-         rep #$20
-         bpl mainloop
+:key     jsr keyin
+         bcs :quit
+         jsr kbdfeed
+         jsr picdeliver
+         bra mainloop
+:quit    jsr v30halt
          sep #$20
-         stal $00C010
+         lda oldvideo           ; back to the screen we found
+         stal $00C029
          rep #$20
-         jsr v30halt
          GSOS $2014;hdclosep     ; CloseGS
          GSOS $2029;quitp        ; QuitGS
          brk $00
@@ -429,6 +439,8 @@ routetab dw $0000
          dfb $FF
          dw $000E
          dfb $FF
+         dw $0020
+         dfb $FF               ; 8259
          dw $0022
          dfb $0F               ; 022 only (023 is polled in the RAM)
          dw $0080
@@ -448,7 +460,14 @@ service  php
          mx %11
          ldal PWAIT
          bmi :wait
-         rep #$30
+         and #$20               ; the card timer ticked: IRQ 0
+         beq :none
+         lda #$20
+         stal PWAIT
+         lda pic_irr
+         ora #$01
+         sta pic_irr
+:none    rep #$30
          mx %00
          plp
          rts
@@ -514,6 +533,10 @@ portwr   lda acc_port+1
          beq :clrff
          cmp #$22
          beq :hd
+         cmp #$20
+         beq :pic0
+         cmp #$21
+         beq :pic1
          cmp #$80
          bcc :r
          cmp #$84
@@ -536,6 +559,8 @@ portwr   lda acc_port+1
 :hd      lda acc_val
          sta hdcmd
          rts
+:pic0    jmp picw0
+:pic1    jmp picw1
 :dmach   jsr dmaidx
          lda acc_val
          sta dmaaddr,x
@@ -558,6 +583,10 @@ portrd   lda acc_port+1
          beq :zero              ; status: nothing pending
          cmp #$22
          beq :hd
+         cmp #$20
+         beq :pic0
+         cmp #$21
+         beq :pic1
          cmp #$80
          bcc :ff
          cmp #$84
@@ -567,6 +596,14 @@ portrd   lda acc_port+1
          lda pagemap,x
          tax
          lda dmapage,x
+         rts
+:pic0    lda pic_rdisr          ; OCW3 chose IRR or ISR
+         beq :irr
+         lda pic_isr
+         rts
+:irr     lda pic_irr
+         rts
+:pic1    lda pic_imr
          rts
 :hd      lda hdcmd
          rts
@@ -641,6 +678,604 @@ dmaflip  lda dmaff
          sta dmaff
          rts
          mx %00
+
+
+* ---------------- 8259 interrupt controller ----------------
+* (mx %11) port 020 write
+         mx %11
+picw0    lda acc_val
+         bit #$10
+         beq :ocw
+         and #$01               ; ICW1: ICW4 follows?
+         sta pic_icw4
+         lda #1
+         sta pic_step
+         stz pic_isr
+         stz pic_imr
+         rts
+:ocw     bit #$08
+         beq :ocw2
+         and #$03               ; OCW3: 2 = read IRR, 3 = read ISR
+         cmp #$03
+         beq :isr
+         cmp #$02
+         bne :r
+         stz pic_rdisr
+:r       rts
+:isr     lda #1
+         sta pic_rdisr
+         rts
+:ocw2    and #$E0
+         cmp #$20               ; non-specific EOI: the highest in service
+         beq :eoi
+         cmp #$60               ; specific EOI
+         bne :r
+         lda acc_val
+         and #$07
+         tax
+         lda bitmask,x
+         eor #$FF
+         and pic_isr
+         sta pic_isr
+         rts
+:eoi     ldx #0
+:e1      lda bitmask,x
+         bit pic_isr
+         bne :e2
+         inx
+         cpx #8
+         bne :e1
+         rts
+:e2      eor #$FF
+         and pic_isr
+         sta pic_isr
+         rts
+
+* (mx %11) port 021 write: ICW2/ICW3/ICW4 during start-up, then the mask
+picw1    lda pic_step
+         beq :mask
+         cmp #1
+         bne :icw4
+         lda acc_val            ; ICW2: vector base
+         and #$F8
+         sta pic_base
+         lda #1
+         sta pic_ready
+         lda pic_icw4
+         beq :end
+         lda #2
+         sta pic_step
+         rts
+:icw4    stz pic_step           ; ICW4 (single 8259: no ICW3)
+         rts
+:end     stz pic_step
+         rts
+:mask    lda acc_val
+         sta pic_imr
+         rts
+         mx %00
+
+* hand the V30 the highest pending, unmasked interrupt, one at a time:
+* the vector goes to BFFFE, then $CF31 bit 6
+picdeliver sep #$30
+         mx %11
+         lda pic_ready
+         beq :r
+         lda pic_isr            ; one at a time: wait for its EOI
+         bne :r
+         lda pic_imr
+         eor #$FF
+         and pic_irr
+         beq :r
+         ldx #0
+:l       bit bitmask,x
+         bne :got
+         inx
+         bra :l
+:got     lda bitmask,x
+         eor #$FF
+         and pic_irr
+         sta pic_irr
+         lda bitmask,x
+         sta pic_isr
+         txa
+         ora pic_base
+         sta pic_vec
+         rep #$30
+         mx %00
+         php
+         sei
+         jsr claim
+         sep #$20
+         lda #$FE
+         stal PTR0
+         lda #$FF
+         stal PTR1
+         lda #$0B
+         stal PTR2
+         lda pic_vec
+         stal PDATA
+         lda #$40
+         stal CTLSET            ; interrupt the V30
+         rep #$20
+         plp
+         rts
+         mx %11
+:r       rep #$30
+         mx %00
+         rts
+
+* ---------------- keyboard ----------------
+* a key on the IIgs -> XT scancodes (press, release) into the queue.
+* C set: Open Apple + Control + Q, quit.
+keyin    sep #$30
+         mx %11
+         ldal $00C000
+         bmi :key
+         rep #$30
+         mx %00
+         clc
+         rts
+         mx %11
+:key     and #$7F
+         sta k_asc
+         ldal $00C025           ; modifiers: 0 shift, 1 control, 6 Open Apple
+         sta k_mod
+         stal $00C010
+         lda k_mod
+         and #$42
+         cmp #$42
+         bne :fkey
+         lda k_asc
+         cmp #$11               ; Control-Q
+         bne :fkey
+         rep #$30
+         mx %00
+         sec
+         rts
+         mx %11
+:fkey    lda k_mod              ; Open Apple + 1..0 = F1..F10
+         and #$40
+         beq :ctl
+         lda k_asc
+         cmp #'0'
+         bne :f1
+         lda #$44
+         bra :one
+:f1      cmp #'1'
+         bcc :alt
+         cmp #'9'+1
+         bcs :alt
+         sec
+         sbc #'1'-$3B
+:one     jsr kpress
+         bra :done
+:alt     lda #$38               ; Open Apple + other key = Alt
+         jsr kq_put
+         jsr :plain
+         lda #$B8
+         jsr kq_put
+         bra :done
+:ctl     lda k_mod
+         and #$02
+         beq :norm
+         lda k_asc
+         cmp #$20
+         bcs :norm
+         ora #$60               ; Control-letter: the letter's key
+         tax
+         lda keytab,x
+         and #$7F
+         beq :done
+         pha
+         lda #$1D
+         jsr kq_put
+         pla
+         jsr kpress
+         lda #$9D
+         jsr kq_put
+         bra :done
+:norm    jsr :plain
+:done    rep #$30
+         mx %00
+         clc
+         rts
+         mx %11
+:plain   ldx k_asc
+         lda keytab,x
+         beq :pr
+         bpl kpress
+         and #$7F               ; needs Shift
+         pha
+         lda #$2A
+         jsr kq_put
+         pla
+         jsr kpress
+         lda #$AA
+         jmp kq_put
+:pr      rts
+
+* A = scancode: press and release
+kpress   pha
+         jsr kq_put
+         pla
+         ora #$80
+* A -> keyboard queue (dropped when full)
+kq_put   ldx kq_in
+         sta kq,x
+         inx
+         txa
+         and #$3F
+         cmp kq_out
+         beq :full
+         sta kq_in
+:full    rts
+         mx %00
+
+* next scancode to the PC when it has taken the last one: port 064, IRQ 1
+kbdfeed  sep #$30
+         mx %11
+         lda kq_in
+         cmp kq_out
+         beq :r
+         lda pic_ready
+         beq :r
+         lda pic_isr
+         ora pic_irr
+         and #$02
+         bne :r
+         ldx kq_out
+         lda kq,x
+         sta k_code
+         inx
+         txa
+         and #$3F
+         sta kq_out
+         rep #$30
+         mx %00
+         php
+         sei
+         jsr claim
+         sep #$20
+         lda k_code
+         stal DUALRAM+$64
+         lda pic_irr
+         ora #$02
+         sta pic_irr
+         rep #$20
+         plp
+         rts
+         mx %11
+:r       rep #$30
+         mx %00
+         rts
+
+bitmask  dfb $01,$02,$04,$08,$10,$20,$40,$80
+pic_irr  dfb 0
+pic_isr  dfb 0
+pic_imr  dfb 0
+pic_base dfb 0
+pic_step dfb 0
+pic_icw4 dfb 0
+pic_ready dfb 0
+pic_rdisr dfb 0
+pic_vec  dfb 0
+k_asc    dfb 0
+k_mod    dfb 0
+k_code   dfb 0
+kq_in    dfb 0
+kq_out   dfb 0
+kq       ds 64
+
+ put keytab.s
+
+
+* ---------------- the PC's screen on Super Hi-Res ----------------
+* 80 x 25 text in 640 mode, 8 x 8 cells = 640 x 200. Ten times a second
+* the 4000 bytes of the CGA's text page (card RAM B0000) are read and
+* the cells that changed are drawn. The text screen with PCT.GS's
+* messages stays up for the first two seconds.
+
+SHR      = $E12000
+SCB      = $E19D00
+PAL      = $E19E00
+
+screenupd pha
+         pha
+         TOOL $2503             ; GetTick
+         pla
+         sta tnow
+         pla
+         lda shr_on
+         bne :on
+         lda tnow               ; first two seconds: PCT.GS's messages
+         sec
+         sbc tstart
+         cmp #120
+         bcs :init
+         rts
+:init    jsr shrinit
+         inc shr_on
+:on      lda tnow
+         sec
+         sbc tlast
+         cmp #6
+         bcs :go
+         rts
+:go      lda tnow
+         sta tlast
+         jsr scrread
+         jsr cursor
+         jsr scrdraw
+         jmp curdraw
+
+shrinit  sep #$20
+         ldal $00C029
+         sta oldvideo
+         rep #$20
+         ldx #0
+:pal     lda pal640,x
+         stal PAL,x
+         inx
+         inx
+         cpx #32
+         bne :pal
+         ldx #0
+         lda #$8080             ; 640 mode, palette 0
+:scb     stal SCB,x
+         inx
+         inx
+         cpx #200
+         bne :scb
+         ldx #0
+         lda #0
+:clr     stal SHR,x
+         inx
+         inx
+         cpx #32000
+         bne :clr
+         ldx #0
+         lda #$FFFF             ; every cell differs: all drawn
+:inv     sta scrold,x
+         inx
+         inx
+         cpx #4000
+         bne :inv
+         lda #$FFFF
+         sta curidx
+         sep #$20
+         lda #$C1               ; Super Hi-Res on
+         stal $00C029
+         rep #$20
+         rts
+
+* the text page into scrnew, 500 bytes per interrupt-off section
+scrread  stz coff
+:sect    php
+         sei
+         jsr claim
+         lda coff
+         sep #$20
+         stal PTR0
+         xba
+         stal PTR1
+         lda #$0B               ; card RAM B0000 = the PC's B8000
+         stal PTR2
+         rep #$20
+         ldx coff
+         ldy #500
+         sep #$20
+:l       ldal PDATA
+         sta scrnew,x
+         inx
+         dey
+         bne :l
+         rep #$20
+         plp
+         lda coff
+         clc
+         adc #500
+         sta coff
+         cmp #4000
+         bcc :sect
+         rts
+
+* cursor position from the BIOS data area (0040:0050, column and row);
+* when it moves, the cells it leaves and enters are drawn again
+cursor   php
+         sei
+         jsr claim
+         sep #$20
+         lda #$50
+         stal PTR0
+         lda #$04
+         stal PTR1
+         lda #$00
+         stal PTR2
+         ldal PDATA
+         sta curcol
+         ldal PDATA
+         sta currow
+         rep #$20
+         plp
+         lda currow
+         and #$00FF
+         cmp #25
+         bcs :none
+         asl                    ; offset = (row * 80 + column) * 2
+         asl
+         asl
+         asl
+         sta ctmp               ; row * 16
+         asl
+         asl
+         clc
+         adc ctmp               ; row * 80
+         sta ctmp
+         lda curcol
+         and #$00FF
+         cmp #80
+         bcs :none
+         clc
+         adc ctmp
+         asl
+         bra :set
+:none    lda #$FFFF
+:set     cmp curidx
+         beq :r
+         ldx curidx
+         cpx #$FFFF
+         beq :new
+         pha
+         lda #$FFFF
+         sta scrold,x           ; draw the old cell again
+         pla
+:new     sta curidx
+         cmp #$FFFF
+         beq :r
+         tax
+         lda #$FFFF
+         sta scrold,x
+:r       rts
+
+* compare and draw the cells that changed
+scrdraw  ldx #0
+         stz drow
+         stz dcol
+:cmp     lda scrnew,x
+         cmp scrold,x
+         beq :same
+         sta scrold,x
+         stx cellx
+         jsr drawcell
+         ldx cellx
+:same    inx
+         inx
+         lda dcol
+         inc
+         inc
+         sta dcol
+         cmp #160
+         bcc :next
+         stz dcol
+         lda drow
+         clc
+         adc #1280
+         sta drow
+:next    cpx #4000
+         bcc :cmp
+         rts
+
+* A = attribute (high) and character (low); drow + dcol = screen offset
+drawcell sta cellw
+         and #$00FF
+         asl
+         asl
+         asl
+         tay                    ; the character's 8 rows in font
+         lda cellw
+         xba
+         and #$00FF
+         sta cattr
+         stz cinv               ; inverse when the background is lit and
+         and #$0070             ; the foreground is black
+         beq :fg
+         lda cattr
+         and #$0007
+         bne :fg
+         lda #$00FF
+         sta cinv
+:fg      stz ctab               ; bright foreground: white, else grey
+         lda cattr
+         and #$0008
+         beq :row
+         lda #512
+         sta ctab
+:row     lda drow
+         clc
+         adc dcol
+         sta shroff
+         lda #8
+         sta crow
+:r       lda font,y
+         and #$00FF
+         eor cinv
+         asl
+         clc
+         adc ctab
+         tax
+         lda expw,x
+         ldx shroff
+         stal SHR,x
+         lda shroff
+         clc
+         adc #160
+         sta shroff
+         iny
+         dec crow
+         bne :r
+         rts
+
+* the cursor: an underline (rows 6 and 7) in white
+curdraw  lda curidx
+         cmp #$FFFF
+         beq :r
+         lsr                    ; cell number -> row, column
+         ldx #0
+:div     cmp #80
+         bcc :d
+         sbc #80
+         inx
+         bra :div
+:d       asl
+         sta ctmp               ; column * 2
+         txa                    ; row * 1280
+         xba
+         asl
+         asl
+         sta drow
+         txa
+         xba
+         clc
+         adc drow
+         clc
+         adc ctmp
+         clc
+         adc #6*160
+         tax
+         lda #$FFFF
+         stal SHR,x
+         stal SHR+160,x
+:r       rts
+
+pal640   dw $0000,$0555,$0AAA,$0FFF ; for each pixel position in 640 mode:
+         dw $0000,$0555,$0AAA,$0FFF ; black, dark grey, grey, white
+         dw $0000,$0555,$0AAA,$0FFF
+         dw $0000,$0555,$0AAA,$0FFF
+
+oldvideo dw 0
+shr_on   dw 0
+tnow     dw 0
+tlast    dw 0
+tstart   dw 0
+curidx   dw 0
+curcol   dw 0
+currow   dw 0
+ctmp     dw 0
+drow     dw 0
+dcol     dw 0
+cellx    dw 0
+cellw    dw 0
+cattr    dw 0
+cinv     dw 0
+ctab     dw 0
+shroff   dw 0
+crow     dw 0
+
+ put expw.s
+ put font.s
+scrnew   ds 4000
+scrold   ds 4000
 
 * ---------------- hard disk ----------------
 
@@ -1101,7 +1736,7 @@ m_stat4 asc ' err $'
  dfb 0
 m_stat5 asc ' at $'
  dfb 0
-m_quit asc 'Press a key to stop the V30 and quit.'
+m_quit asc 'Open Apple-Control-Q: stop the PC and quit.'
  dfb $00
 
 BIOSMAX  = 32768
