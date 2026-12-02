@@ -1,10 +1,10 @@
 ; PCTPKT.COM - Packet driver (FTP Software spec 1.11, class 1 Ethernet)
-; for the PC Transporter, through the SLOTIO bridge driver.
+; for the PC Transporter, through the ETHER bridge driver.
 ;
 ; Cards:  Uthernet II (W5100, MACRAW on socket 0)
 ;         CoGS (link layer, bridge mode, poll mode when the firmware has it)
 ;
-; SLOTIO maps I/O ports 300h-30Fh to the card registers $C0n0-$C0nF of the
+; ETHER maps I/O ports 300h-30Fh to the card registers $C0n0-$C0nF of the
 ; slot chosen in the Control Panel, port 316h reads the slot, and ports
 ; 310h-316h run block transfers between a card register and PC memory.
 ;
@@ -785,7 +785,7 @@ init:	mov	dx,m_banner
 	jmp	fail
 .free:	push	cs
 	pop	es
-	; SLOTIO bridge
+	; ETHER bridge
 	mov	dx,P_CMD
 	in	al,dx
 	cmp	al,1
@@ -1109,9 +1109,11 @@ m_banner db 'PCTPKT 1.0 - packet driver for the PC Transporter (Uthernet II / Co
 	db	'(C) 2026 Michele Di Paola - MIT License - github.com/Micheledipaola/pct-tools',13,10,'$'
 m_usage	db	'Usage: PCTPKT [0x60..0x80] [/M:xx:xx:xx:xx:xx:xx]',13,10,'$'
 m_inuse	db	'A packet driver is already loaded at that interrupt.',13,10,'$'
-m_noslotio db 'The SLOTIO bridge driver is not loaded. In the PC Transporter',13,10
-	db	'Control Panel: Configure Drivers, Load Device Driver, SLOTIO,',13,10
-	db	'give the slot of the network card, then Save Configuration.',13,10,'$'
+m_noslotio db 'The Ether bridge is not active.',13,10
+	db	'Under PCT.GS: put ETHER and the slot of the network card in',13,10
+	db	'PCT.CONFIG (for example ETHER 4), then start PCT.GS again.',13,10
+	db	'Under AEPC: Control Panel, Configure Drivers, Load Device Driver,',13,10
+	db	'ETHER, give the slot of the network card, then Save Configuration.',13,10,'$'
 m_nocard db	'No Uthernet II or CoGS card answers in slot '
 m_slot_n db	'0.',13,10,'$'
 m_nomacraw db	'The W5100 refused to open a MACRAW socket.',13,10,'$'

@@ -5,10 +5,10 @@ cd "$(dirname "$0")"
 nasm -f bin -o prodrive/PRODRIVE.COM prodrive/PRODRIVE.ASM
 nasm -f bin -o net/PCTPKT.COM net/PCTPKT.ASM
 nasm -f bin -o net/NETTEST.COM net/NETTEST.ASM
-python3 net/asm6502.py net/SLOTIO.S net/SLOTIO
+python3 net/asm6502.py net/ETHER.S net/ETHER
 if command -v merlin32 >/dev/null 2>&1; then
     (cd gsos && merlin32 . pctgs_link.s >/dev/null && echo "built: gsos/PCT.GS")
 else
     echo "merlin32 not found: gsos/PCT.GS not rebuilt"
 fi
-echo "built: prodrive/PRODRIVE.COM net/PCTPKT.COM net/NETTEST.COM net/SLOTIO"
+echo "built: prodrive/PRODRIVE.COM net/PCTPKT.COM net/NETTEST.COM net/ETHER"

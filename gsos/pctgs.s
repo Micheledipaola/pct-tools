@@ -93,6 +93,16 @@ start    phk
          jsr puts
          jsr newline
 
+* -- settings, shared folders, network --
+         jsr cfgread
+         lda eth_slot
+         beq :noeth
+         ldx #m_eth
+         jsr puts
+         lda eth_slot
+         jsr puthex8
+         jsr newline
+:noeth
 * -- hard disk --
          ldx #m_hd
          jsr puts
@@ -140,7 +150,10 @@ mainloop jsr service
          lda hdcmd
          beq :key
          jsr hddo
-:key     jsr keyin
+:key     jsr mbpoll
+         lda mb_quit
+         bne :quit
+         jsr keyin
          bcs :quit
          php                    ; the interrupt handler shares the 8259 state
          sei
@@ -149,7 +162,8 @@ mainloop jsr service
          jsr picdeliver
          plp
          brl mainloop
-:quit    jsr irqoff
+:quit    jsr mbshut
+         jsr irqoff
          jsr v30halt
          sep #$20
          lda oldvideo           ; back to the screen we found
@@ -406,9 +420,12 @@ routing  php
          sep #$30
          mx %11
          ldx #0
-:tab     lda routetab,x         ; pairs: port (word), nibble byte
+         lda eth_slot           ; no network card: skip its ports
+         bne :tab
+         ldx #routetab-ethtab
+:tab     lda ethtab,x           ; pairs: port (word), nibble byte
          sta rt_port
-         lda routetab+1,x
+         lda ethtab+1,x
          sta rt_port+1
          cmp #$FF               ; end of the table
          beq :done
@@ -422,7 +439,7 @@ routing  php
          stal PTR1
          lda #$0B
          stal PTR2
-         lda routetab+2,x       ; both nibbles of the pair
+         lda ethtab+2,x         ; both nibbles of the pair
          stal PDATA
          inx
          inx
@@ -434,6 +451,24 @@ routing  php
          rts
 
 * port pairs with their nibble byte ($FF = both ports F)
+ethtab   dw $0300               ; Ether: 300-30F, 316 (only with a slot)
+         dfb $FF
+         dw $0302
+         dfb $FF
+         dw $0304
+         dfb $FF
+         dw $0306
+         dfb $FF
+         dw $0308
+         dfb $FF
+         dw $030A
+         dfb $FF
+         dw $030C
+         dfb $FF
+         dw $030E
+         dfb $FF
+         dw $0316
+         dfb $0F
 routetab dw $0000
          dfb $FF
          dw $0002
@@ -560,7 +595,11 @@ port1    rep #$10
 portwr   lda acc_port+1
          cmp #$03
          bne :p2
-         jmp cgawr
+         lda acc_port
+         cmp #$17
+         bcs :cga
+         jmp ethwr
+:cga     jmp cgawr
 :p2      cmp #$02
          bne :p0
          lda acc_port
@@ -642,7 +681,11 @@ portrd   lda acc_port+1
 :lo      lda acc_port+1
          cmp #$03
          bne :lo2
-         jmp cgard
+         lda acc_port
+         cmp #$17
+         bcs :cga
+         jmp ethrd
+:cga     jmp cgard
 :lo2     lda acc_port+1
          bne :ff
          lda acc_port
@@ -1670,6 +1713,8 @@ kq_out   dfb 0
 kq       ds 64
 
  put keytab.s
+ put mbox.s
+ put ether.s
 
 
 * ---------------- the PC's screen on Super Hi-Res ----------------
@@ -2582,7 +2627,9 @@ hdopenp  dw 3
 hdref    dw 0
          adrl hdname
          dw 3                   ; read and write
-hdname   strl '/PRODOS32MB/MSDOSVOL'
+hdname   dw hdn_e-hdn_s         ; replaced by DISK in PCT.CONFIG
+hdn_s    asc '/PRODOS32MB/MSDOSVOL'
+hdn_e    ds 100
 hdeofp   dw 2
 hdeofref dw 0
 hdeof    adrl 0
@@ -2725,6 +2772,8 @@ m_bytes asc ' bytes'
  dfb $00
 m_err asc 'cannot load 9:AEPCBIOS, error $'
  dfb $00
+m_eth asc 'Ether: network card in slot '
+ dfb 0
 m_run asc 'V30 running the BIOS.'
  dfb $00
 m_hd asc 'MSDOSVOL: last cylinder $'

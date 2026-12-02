@@ -1,0 +1,220 @@
+* ---------------- Ether: a network card's registers as PC ports ----------------
+* The same ports as the ETHER driver under AEPC, so PCTPKT runs unchanged:
+*   300-30F  the 16 registers $C080+slot*16 .. +$F (read/write)
+*   310-315  block transfer: PC linear address (lo, mid, hi), count (lo,
+*            hi), register (0-15). Not routed: they stay in the dual-ported
+*            RAM, where the transfer reads them.
+*   316      read: the slot; write 1: register -> PC memory,
+*            write 2: PC memory -> register
+* The slot comes from PCT.CONFIG ("ETHER 4"). Without it the ports are not
+* routed and PCTPKT reports no driver.
+
+         mx %11
+ethwr    lda acc_port
+         cmp #$16
+         beq ethblk
+         and #$0F
+         ora eth_io
+         tax
+         lda acc_val
+         stal $E0C000,x
+         rts
+
+ethrd    lda acc_port
+         cmp #$16
+         beq :slot
+         and #$0F
+         ora eth_io
+         tax
+         ldal $E0C000,x
+         rts
+:slot    lda eth_slot
+         rts
+
+* port 316 written: a block transfer, from inside the card's service
+ethblk   lda acc_val
+         sta eth_cmd
+         ldal DUALRAM+$310
+         stal PTR0
+         ldal DUALRAM+$311
+         stal PTR1
+         ldal DUALRAM+$312
+         stal PTR2
+         ldal DUALRAM+$315
+         and #$0F
+         ora eth_io
+         sta eth_reg
+         rep #$30
+         mx %00
+         ldal DUALRAM+$313
+         tay
+         ldx eth_reg
+         sep #$20
+         mx %10
+         lda eth_cmd
+         cmp #1
+         beq :rd
+         cmp #2
+         beq :wr
+         bra :done
+:rd      cpy #0
+         beq :done
+:rl      ldal $E0C000,x
+         stal PDATA
+         dey
+         bne :rl
+         bra :done
+:wr      cpy #0
+         beq :done
+:wl      ldal PDATA
+         stal $E0C000,x
+         dey
+         bne :wl
+:done    sep #$30
+         mx %11
+         rts
+         mx %00
+
+eth_slot dw 0
+eth_io   dw 0
+eth_cmd  dw 0
+eth_reg  dw 0
+
+* ---------------- PCT.CONFIG ----------------
+* A text file next to PCT.GS, one setting per line (# starts a comment):
+*   DISK /VOLUME/FOLDER/MSDOSVOL    the PC's hard disk image
+*   ETHER 4                          the slot of the network card
+cfgread  lda 4                  ; read it into the 32 KB buffer
+         sta cfr_buf
+         lda 6
+         sta cfr_buf+2
+         GSOS $2010;cfop        ; OpenGS
+         bcs :r
+         lda cfop_ref
+         sta cfr_ref
+         sta cfc_ref
+         GSOS $2012;cfrp        ; ReadGS
+         GSOS $2014;cfcp        ; CloseGS
+         lda cfr_tr
+         sta cf_len
+         jsr cfparse
+         inc cf_found
+:r       lda eth_slot           ; register base: $80 + slot * 16
+         asl
+         asl
+         asl
+         asl
+         ora #$80
+         sta eth_io
+         rts
+
+cfparse  sep #$20
+         mx %10
+         ldy #0
+:line    cpy cf_len
+         bcs :done
+         jsr cfsp
+         ldx #0
+         jsr cfkw
+         bcs :eth
+         ldx #kw_disk-kwtab
+         jsr cfkw
+         bcs :disk
+         bra :skip
+:eth     jsr cfsp
+         cpy cf_len
+         bcs :done
+         lda [4],y
+         cmp #'1'
+         bcc :skip
+         cmp #'8'
+         bcs :skip
+         and #$07
+         sta eth_slot
+         bra :skip
+:disk    jsr cfsp
+         ldx #0
+:dc      cpy cf_len
+         bcs :dd
+         lda [4],y
+         cmp #13
+         beq :dd
+         cmp #10
+         beq :dd
+         sta hdn_s,x
+         inx
+         iny
+         cpx #100
+         bcc :dc
+:dd      cpx #0                 ; no trailing spaces
+         beq :skip
+         lda hdn_s-1,x
+         cmp #' '
+         bne :ds
+         dex
+         bra :dd
+:ds      stx hdname
+:skip    cpy cf_len             ; on to the next line
+         bcs :done
+         lda [4],y
+         iny
+         cmp #13
+         beq :line
+         cmp #10
+         beq :line
+         bra :skip
+:done    rep #$20
+         mx %00
+         rts
+
+         mx %10
+cfsp     cpy cf_len
+         bcs :r
+         lda [4],y
+         cmp #' '
+         beq :n
+         cmp #9
+         bne :r
+:n       iny
+         bra cfsp
+:r       rts
+
+* the keyword at kwtab+X? (any case) C set and Y past it if so
+cfkw     phy
+:l       lda kwtab,x
+         beq :hit
+         sta cf_c
+         cpy cf_len
+         bcs :no
+         lda [4],y
+         jsr upper
+         cmp cf_c
+         bne :no
+         inx
+         iny
+         bra :l
+:no      ply
+         clc
+         rts
+:hit     plx
+         sec
+         rts
+         mx %00
+
+kwtab    asc 'ETHER',00
+kw_disk  asc 'DISK',00
+cf_len   dw 0
+cf_c     dw 0
+cf_found dw 0
+cfop     dw 3
+cfop_ref dw 0
+         adrl cfname
+         dw 1
+cfname   strl '1:PCT.CONFIG'
+cfrp     dw 4
+cfr_ref  dw 0
+cfr_buf  adrl 0
+         adrl 1024
+cfr_tr   adrl 0
+cfcp     dw 1
+cfc_ref  dw 0

@@ -1,4 +1,4 @@
-; NETTEST.COM - check SLOTIO bridge: slot and W5100 registers
+; NETTEST.COM - check ETHER bridge: slot and W5100 registers
         org 100h
         mov dx,msg_slot
         call puts

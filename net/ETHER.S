@@ -1,4 +1,4 @@
-; SLOTIO - a PC Transporter driver (AEPC.DRIVERS, ProDOS type $6D):
+; ETHER - a PC Transporter driver (AEPC.DRIVERS, ProDOS type $6D):
 ; the I/O registers of one Apple II slot, as PC I/O ports.
 ;
 ;   ports 300h-30Fh   the 16 registers $C080+slot*16 .. +$F (read/write)
@@ -44,7 +44,7 @@ cp:	.byte $1b,$00,$04,$00
 
 ; ---- resident ----
 res:	.byte $00,$13
-name:	.text "Slot I/O: Uthernet II / CoGS bridge V1.0"
+name:	.text "Ether: Uthernet II / CoGS bridge V1.0   "
 	.text "NET"
 	.byte 23
 	.word $300, rd_reg, wr_reg

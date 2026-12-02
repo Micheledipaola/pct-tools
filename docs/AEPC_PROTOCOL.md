@@ -96,7 +96,7 @@ the file). What it writes, for ports 000-1FF:
 | 0A0 | 3 |
 | all other ports from 010 to 1FF | C |
 
-For ports 200-3FF: 2F8-2FE (the mouse driver's COM2) and 300-316 (SLOTIO)
+For ports 200-3FF: 2F8-2FE (the mouse driver's COM2) and 300-316 (ETHER)
 are F; 3BC/3BE (LPT1) 2; 3D0, 3D2, 3D4, 3D6, 3D8, 3D9 are 2 and 3D1, 3D3,
 3D5, 3D7 are E; 3DD and 3F2-3F7 (floppy) are F. 3DA is 0: the V30 reads
 it from the dual-ported RAM. All the others are C.
@@ -126,7 +126,7 @@ ignore writes).
 | 3DA | CGA status: the retrace bits are toggled by the main loop | `$38AC` | — |
 | 3F2, 3F4, 3F5 | NEC 765 floppy controller (§8) | `$51F2`, `$54E0` | `$50E4`, `$51F6`, `$51FD` |
 
-The loaded drivers (LPT, COM, mouse, SLOTIO) add their ports at run time.
+The loaded drivers (LPT, COM, mouse, ETHER) add their ports at run time.
 Each driver table entry is 7 bytes: port, read handler, write handler, and a
 routing nibble.
 

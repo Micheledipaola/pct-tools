@@ -1,10 +1,16 @@
 # PCT.GS: the PC Transporter under GS/OS
 
-Status: **phases 1-5 done** (1 Dec 2026). Under GS/OS, PCT.GS boots
+Status: **phases 1-6 done** (2 Dec 2026). Under GS/OS, PCT.GS boots
 MS-DOS from `MSDOSVOL`. It takes the IIgs keyboard and draws the PC's text
 screen on Super Hi-Res, so DOS is usable on the IIgs's own monitor with no
 Color Switch. The date and time come from the IIgs clock. Quit with
 Open Apple-Control-Q.
+
+Settings come from `PCT.CONFIG`, a text file next to PCT.GS (in `SYSTEM`
+when PCT.GS is `START`), one per line, `#` for comments:
+
+    DISK /PRODOS32MB/MSDOSVOL    # the PC's hard disk image
+    ETHER 4                      # the network card's slot (none: no line)
 
 ![MS-DOS under PCT.GS](pctgs-dos.png)
 
@@ -36,6 +42,27 @@ Open Apple-Control-Q.
 
 ![CGA 320x200 under PCT.GS](pctgs-g4.png)
 ![CGA 640x200 under PCT.GS, and AEPC with the same test](pctgs-cga.png)
+
+**Shared folders (phase 6)**: PCT.GS answers AE's mailbox (ports
+028-02A), so PRODRIVE, TRANSFER and PCTQUIT work as under AEPC. Each
+command is a ProDOS MLI number; PCT.GS answers it with GS/OS calls, so the
+files can be on any volume GS/OS reads: CREATE, DESTROY, GET_FILE_INFO
+(on a volume, total and free blocks from the device's `Volume`), ON_LINE,
+SET/GET_PREFIX, OPEN, READ, WRITE, CLOSE, and `$AE` quits PCT.GS. A folder
+is opened as ProDOS directory blocks built from `GetDirEntry` (13 entries
+of 39 bytes per 512-byte block), so PRODRIVE lists any FST's folders the
+same way. A name that is not a valid ProDOS name (longer than 15
+characters, spaces, other symbols, as on HFS) is shown as `NAME~n.EXT`
+(`n` = its place in the folder, base 36, at most 8.3) and mapped back to
+the real name when it comes back in a path. Tested in EmuBuddy on a ProDOS
+volume: `DIR`, `COPY` both ways, `TYPE`, `DEL`, free space. The system disk
+used for the tests has no HFS FST, so HFS is not tested yet.
+
+**Ether (phase 6)**: with `ETHER n` in `PCT.CONFIG`, ports 300-30F reach
+the registers of slot `n` and port 316 runs the block transfers, as the
+ETHER driver does under AEPC (ports 310-315 stay in the dual-ported RAM).
+PCTPKT runs unchanged: in EmuBuddy with an Uthernet II in slot 4, `DHCP`
+gets a lease and `PING` answers.
 
 **Interrupts (phase 5)**: PCT.GS binds a handler with GS/OS `BindInt`
 (VRN `$17`, other slot interrupts) and turns on the card's IRQ (`$80` to
@@ -100,7 +127,7 @@ AE's BIOS and the user's DOS are not shipped. PCT.GS loads the user's own
 
 ## What AEPC.SYSTEM does (to be completed in phase 0)
 
-Known so far, from the EmuBuddy emulation and from PRODRIVE and SLOTIO:
+Known so far, from the EmuBuddy emulation and from PRODRIVE and ETHER:
 
 | Part | What it does |
 |---|---|
@@ -108,7 +135,7 @@ Known so far, from the EmuBuddy emulation and from PRODRIVE and SLOTIO:
 | IRQ | `$215B` → port dispatcher `$21FC`: for each trapped port (`$CF34/35`, direction in `$CF31`) one read and one write handler (tables `$2AB2`, `$2EB2`, `$2F70`), then `$CF32` bit 7 lets the V30 go on |
 | PC interrupts | Vector at `BFFFE`, `$CF31` bit 6. IRQ0 (timer) comes from the 6502 side; the AE IRQ handler acknowledges with `$CF32 = $20` |
 | Main loop | `$210C`: keyboard, then the mailbox dispatcher `$678A` (ProDOS MLI commands `$C0`–`$CC`, quit `$AE`) |
-| Drivers | Relocatable 6502 modules in `AEPC.DRIVERS` (LPT, COM, mouse, ImageWriter, SLOTIO), each with its ports, read/write handlers, init and poll |
+| Drivers | Relocatable 6502 modules in `AEPC.DRIVERS` (LPT, COM, mouse, ImageWriter; ETHER from this repo uses the same format), each with its ports, read/write handlers, init and poll |
 | Configuration | `AEPC.CONFIG`: loaded drivers and their slots, drives, memory |
 | Control Panel | Its own text-mode UI, opened with Shift + Caps Lock ×2 |
 
@@ -170,7 +197,7 @@ GS/OS calls are not allowed at interrupt time. So the handler splits the work:
 | Clock | `ReadTimeHex`, given to the BIOS/DOS at start |
 | Speaker | Sound Manager / Ensoniq square wave |
 | Printer, serial | Reimplemented: AE's 6502 drivers cannot run under GS/OS. Serial through the SCC, printing through the Print Manager or the serial port |
-| Network | First, the SLOTIO port pass-through, so PCTPKT works unchanged. Later, a host-side NIC that shares the network with Marinetti |
+| Network | First, the ETHER port pass-through, so PCTPKT works unchanged. Later, a host-side NIC that shares the network with Marinetti |
 | Settings | A dialog (later a CDev) instead of AE's Control Panel; same contents as `AEPC.CONFIG` |
 
 ### Screen
@@ -201,7 +228,7 @@ checksums and a lower rate. This must be measured on real hardware early
 | 3 | Disk service through GS/OS | MS-DOS boots from `MSDOSVOL` — **done** (stops at the first key press) |
 | 4 | Screen (SHR) and keyboard | DOS is usable on the IIgs screen alone, no Color Switch — **done** (all CGA modes) |
 | 5 | Timer, clock, speaker, mouse; `BindInt` | Windows 3.0 runs with the mouse; `DATE` is right — **done** |
-| 6 | Shared folders served by GS/OS FSTs; SLOTIO pass-through for networking | PRODRIVE on an HFS volume; mTCP works |
+| 6 | Shared folders served by GS/OS FSTs; Ether pass-through for networking | PRODRIVE on any GS/OS volume; mTCP works — **done** (HFS not tested yet) |
 | 7 | Beyond AEPC: PC in a window, EMS in IIgs memory, higher-resolution modes | one at a time, by priority |
 
 Every phase is tested headless in EmuBuddy (its card emulation runs any host

@@ -7,14 +7,14 @@ NetDrive) or WATTCP.
 
 | File | What it is |
 |---|---|
-| `SLOTIO` | AE device driver (ProDOS type `$6D`, aux `$1000`), built from `SLOTIO.S` |
+| `ETHER` | AE device driver (ProDOS type `$6D`, aux `$1000`), built from `ETHER.S` |
 | `PCTPKT.COM` | DOS packet driver, built from `PCTPKT.ASM` |
 | `NETTEST.COM` | bring-up test: prints the slot and reads W5100 registers |
-| `asm6502.py` | small two-pass 6502 assembler (needs `py65`) used for `SLOTIO.S` |
+| `asm6502.py` | small two-pass 6502 assembler (needs `py65`) used for `ETHER.S` |
 
-## SLOTIO: a slot's registers as PC I/O ports
+## ETHER: a slot's registers as PC I/O ports
 
-SLOTIO is loaded like AE's own drivers. It goes in `AEPC.DRIVERS` and is
+ETHER is loaded like AE's own drivers. It goes in `AEPC.DRIVERS` and is
 loaded from the Control Panel, which asks which slot to assign it to. That
 answer is the slot of the network card. It is saved with *Save
 Configuration*, so DOS programs never need to be told where the card is.
@@ -36,9 +36,9 @@ The layout copies AE's drivers: a vector header, a probe, a Control Panel
 page (copied from `PICLPT1`), and a resident part that `AEPC.SYSTEM`
 relocates. The resident part holds the name, the device name, the port
 table, the init and poll entries, and the code. See the comments in
-`SLOTIO.S`.
+`ETHER.S`.
 
-Build: `python3 asm6502.py SLOTIO.S SLOTIO` (or `./build.sh` at the top), then copy the file into
+Build: `python3 asm6502.py ETHER.S ETHER` (or `./build.sh` at the top), then copy the file into
 `/AEPC/AEPC.DRIVERS` as type `$6D`, aux `$1000`.
 
 ## PCTPKT: packet driver
@@ -69,7 +69,7 @@ Build: `nasm -f bin -o PCTPKT.COM PCTPKT.ASM`.
 ## Tested
 
 In EmuBuddy (PC Transporter in slot 2, Uthernet II in slot 4, slirp):
-SLOTIO loaded and saved from the Control Panel; `NETTEST` reads slot 4,
+ETHER loaded and saved from the Control Panel; `NETTEST` reads slot 4,
 W5100 MR `03`, RTR `07D0`, and the same bytes by block transfer. mTCP 2020:
 `DHCP` gets a lease, `PING` 3/3, and `HTGET` downloads a 64 KB file intact
 (same MD5).
