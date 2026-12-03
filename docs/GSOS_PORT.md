@@ -1,21 +1,36 @@
 # PCT.GS: the PC Transporter under GS/OS
 
-Status: **phases 1-6 done** (2 Dec 2026). Under GS/OS, PCT.GS boots
+Status: **phases 1-6 done, phase 7 started** (3 Dec 2026). Under GS/OS, PCT.GS boots
 MS-DOS from `MSDOSVOL`. It takes the IIgs keyboard and draws the PC's text
 screen on Super Hi-Res, so DOS is usable on the IIgs's own monitor with no
-Color Switch. The date and time come from the IIgs clock. Quit with
-Open Apple-Control-Q.
+Color Switch. The date and time come from the IIgs clock.
+
+Keys of PCT.GS itself:
+
+| Keys | What they do |
+|---|---|
+| Open Apple-Esc | the settings panel (also AE's own hotkey: Shift held down while Caps Lock goes on and off twice) |
+| Open Apple-1 … Open Apple-0 | F1 … F10 |
+| Option + key | Alt + key |
+| Open Apple-Control-Q | quit PCT.GS |
+
+The **settings panel** stops the PC while it is open. It shows the hard
+disk image, the Ether slot and the PC speaker (on/off); `S` saves them in
+`PCT.CONFIG`, `R` restarts the PC (Control-Alt-Delete), `A` shows the
+About page, `Q` quits, `Esc` goes back to the PC. The disk and the network
+change at the next start of PCT.GS, the speaker at once.
 
 Settings come from `PCT.CONFIG`, a text file next to PCT.GS (in `SYSTEM`
 when PCT.GS is `START`), one per line, `#` for comments:
 
     DISK /PRODOS32MB/MSDOSVOL    # the PC's hard disk image
     ETHER 4                      # the network card's slot (none: no line)
+    SPEAKER OFF                  # no clicks from the PC speaker
 
 ![MS-DOS under PCT.GS](pctgs-dos.png)
 
 - **Keyboard**: `$C000` + `$C025` → XT scancodes (US layout; Open Apple +
-  1..0 = F1..F10, Open Apple + key = Alt). One code at a time through port
+  1..0 = F1..F10, Option + key = Alt). One code at a time through port
   064 and IRQ 1 (the AE BIOS's INT 9 reads port 064, not 060).
 - **8259**: ports 020/021 (ICW1-4, mask, OCW3, EOI); an interrupt is
   handed to the V30 with its vector at `BFFFE` and `$CF31` bit 6, one at a
@@ -229,7 +244,23 @@ checksums and a lower rate. This must be measured on real hardware early
 | 4 | Screen (SHR) and keyboard | DOS is usable on the IIgs screen alone, no Color Switch — **done** (all CGA modes) |
 | 5 | Timer, clock, speaker, mouse; `BindInt` | Windows 3.0 runs with the mouse; `DATE` is right — **done** |
 | 6 | Shared folders served by GS/OS FSTs; Ether pass-through for networking | PRODRIVE on any GS/OS volume; mTCP works — **done** (HFS not tested yet) |
-| 7 | Beyond AEPC: PC in a window, EMS in IIgs memory, higher-resolution modes | one at a time, by priority |
+| 7 | Beyond AEPC, one step at a time (below) | each step tested on its own |
+
+### Phase 7 steps
+
+| # | Step | Status |
+|---|---|---|
+| 7.1 | Settings panel (Open Apple-Esc, AE's hotkey too), About page, credits | **done** |
+| 7.2 | Printer and serial: LPT through the Print Manager or the serial port, COM through the SCC | |
+| 7.3 | Floppy drives: 3.5" and 5.25" disks for the PC's A: and B: | |
+| 7.4 | Shared folders without PRODRIVE's limits: new mailbox commands for long names, `SET_MARK`, rename | |
+| 7.5 | EMS in IIgs memory | |
+| 7.6 | Second-level video: coloured 80-column text, palettes, CGA composite 16 colours | |
+| 7.7 | Speed and memory tiers: detect accelerators and extra RAM, turn the extras on only where they fit; AppleSqueezer 640×400/480 modes | |
+| 7.8 | Higher resolutions through a "virtual video card": a frame buffer in PC RAM read by PCT.GS, a PC-side driver for Windows 3.0, GEM and BGI, shown with AppleSqueezer modes or a scrolling view; 6845 tricks interpreted | |
+| 7.9 | PC speaker on the Ensoniq: a real tone for PIT channel 2 | |
+| 7.10 | The PC in a desktop window (NDA), next to the Finder | |
+| 7.11 | HFS test of the shared folders (with HFS.FST) | |
 
 Every phase is tested headless in EmuBuddy (its card emulation runs any host
 software). Real hardware is checked at the end of phases 1, 3 and 4.

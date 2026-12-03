@@ -155,6 +155,13 @@ mainloop jsr service
          bne :quit
          jsr keyin
          bcs :quit
+         jsr aehotkey
+         lda k_panel
+         beq :feed
+         stz k_panel
+         jsr panel
+         bcs :quit
+:feed
          php                    ; the interrupt handler shares the 8259 state
          sei
          jsr kbdfeed
@@ -366,6 +373,7 @@ loadbios pha                    ; NewHandle(BIOSMAX, userID, locked+fixed)
          plp
          bcc :k3
          jmp :err
+         mx %00
 :k3
          lda readtx
          sta biosln
@@ -1267,6 +1275,8 @@ speaker  lda acc_val
          lda spk_chg
          and #$02
          beq :r
+         lda spk_off
+         bne :r
          ldal $00C030
 :r       rts
          mx %00
@@ -1564,12 +1574,12 @@ keyin    sep #$30
          mx %11
 :key     and #$7F
          sta k_asc
-         ldal $00C025           ; modifiers: 0 shift, 1 control, 6 Open Apple
-         sta k_mod
+         ldal $00C025           ; modifiers: 0 shift, 1 control, 6 Option,
+         sta k_mod              ; 7 Open Apple
          stal $00C010
          lda k_mod
-         and #$42
-         cmp #$42
+         and #$82
+         cmp #$82
          bne :fkey
          lda k_asc
          cmp #$11               ; Control-Q
@@ -1580,22 +1590,30 @@ keyin    sep #$30
          rts
          mx %11
 :fkey    lda k_mod              ; Open Apple + 1..0 = F1..F10
-         and #$40
-         beq :ctl
+         and #$80
+         beq :opt
          lda k_asc
-         cmp #'0'
+         cmp #$1B               ; Open Apple-Esc: the settings panel
+         bne :f0
+         lda #1
+         sta k_panel
+         bra :done
+:f0      cmp #'0'
          bne :f1
          lda #$44
          bra :one
 :f1      cmp #'1'
-         bcc :alt
+         bcc :done
          cmp #'9'+1
-         bcs :alt
+         bcs :done
          sec
          sbc #'1'-$3B
 :one     jsr kpress
          bra :done
-:alt     lda #$38               ; Open Apple + other key = Alt
+:opt     lda k_mod              ; Option + key = Alt + key
+         and #$40
+         beq :ctl
+         lda #$38
          jsr kq_put
          jsr :plain
          lda #$B8
@@ -1639,6 +1657,37 @@ keyin    sep #$30
          lda #$AA
          jmp kq_put
 :pr      rts
+
+* AE's own hotkey for its panel, kept for habit: Shift held down while
+* Caps Lock goes on and off (two changes) -> the settings panel
+         mx %00
+aehotkey sep #$20
+         ldal $00C025
+         sta hk_mod
+         rep #$20
+         lda hk_mod
+         and #$0001             ; Shift?
+         bne :sh
+         stz hk_n
+         bra :last
+:sh      lda hk_mod
+         eor hk_last
+         and #$0004             ; Caps Lock changed
+         beq :last
+         inc hk_n
+         lda hk_n
+         cmp #2
+         bcc :last
+         stz hk_n
+         lda #1
+         sta k_panel
+:last    lda hk_mod
+         sta hk_last
+         rts
+hk_mod   dw 0
+hk_last  dw 0
+hk_n     dw 0
+         mx %11
 
 * A = scancode: press and release
 kpress   pha
@@ -1707,6 +1756,7 @@ pic_rdisr dfb 0
 pic_vec  dfb 0
 k_asc    dfb 0
 k_mod    dfb 0
+k_panel  dw 0
 k_code   dfb 0
 kq_in    dfb 0
 kq_out   dfb 0
@@ -1715,6 +1765,7 @@ kq       ds 64
  put keytab.s
  put mbox.s
  put ether.s
+ put panel.s
 
 
 * ---------------- the PC's screen on Super Hi-Res ----------------
@@ -2757,7 +2808,9 @@ readtx   adrl 0
 closep   dw 1
 closeref dw 0
 
-m_title asc 'PCT.GS 0.1 - PC Transporter / GS/OS'
+m_title asc 'PCT.GS 0.2 - PC Transporter for GS/OS'
+ dfb 13
+ asc '(C) 2026 Michele Di Paola - MIT License'
  dfb $00
 m_find asc 'PC Transporter in slot '
  dfb $00
@@ -2790,7 +2843,9 @@ m_stat4 asc ' err $'
  dfb 0
 m_stat5 asc ' at $'
  dfb 0
-m_quit asc 'Open Apple-Control-Q: stop the PC and quit.'
+m_quit asc 'Open Apple-Esc: settings.'
+ dfb 13
+ asc 'Open Apple-Control-Q: quit.'
  dfb $00
 
 BIOSMAX  = 32768

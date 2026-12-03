@@ -1,5 +1,7 @@
 # PCT Tools
 
+By **Michele Di Paola** — MIT License.
+
 Tools for the **Applied Engineering PC Transporter**, the 8086/V30 card for
 the Apple II and Apple IIGS. They run under MS-DOS on the card and work
 through its own 6502 driver (`AEPC.SYSTEM`), so they are meant for real

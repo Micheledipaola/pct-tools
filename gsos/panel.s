@@ -1,0 +1,589 @@
+* ---------------- settings panel (Option-Esc) ----------------
+* The V30 is halted while the panel is open. The panel is an 80x25 text
+* screen built in the 32 KB buffer ([4]) and drawn by drawtext; when it
+* closes the PC's mode is set up again and everything is redrawn.
+* Disk and network changes are saved in PCT.CONFIG and take effect at the
+* next start; the speaker setting at once.
+
+PNROWB   = 160                  ; bytes per row of the panel buffer
+
+         mx %00
+panel    lda shr_on             ; only once the PC screen is up
+         bne :go
+         clc
+         rts
+:go      php
+         sei
+         jsr claim
+         sep #$20
+         lda #$20               ; HALT
+         stal CTLSET
+         rep #$20
+         plp
+         stz pn_edit
+         stz pn_about
+         stz pn_msg
+         stz pn_quit
+         stz smode              ; 80-column text for the panel
+         jsr modeset
+         lda 8                  ; draw from the panel buffer
+         sta pn_s8
+         lda 10
+         sta pn_s10
+         lda 4
+         sta 8
+         lda 6
+         sta 10
+:loop    jsr pnbuild
+         jsr drawtext
+:wait    jsr pnkey
+         bcc :wait
+         jsr pndo
+         lda pn_close
+         beq :loop
+         lda pn_s8              ; back to the PC's own screen
+         sta 8
+         lda pn_s10
+         sta 10
+         lda #$FFFF
+         sta smode              ; scrmode sets the PC's mode up again
+         lda pn_quit
+         bne :q
+         php
+         sei
+         jsr claim
+         sep #$20
+         lda #$20               ; the V30 goes on
+         stal CTLCLR
+         rep #$20
+         plp
+         clc
+         rts
+:q       sec                    ; quit PCT.GS
+         rts
+
+* a key? C set, pn_key = ASCII
+pnkey    sep #$20
+         ldal $00C000
+         bmi :k
+         rep #$20
+         clc
+         rts
+         mx %10
+:k       and #$7F
+         stal $00C010
+         rep #$20
+         and #$00FF
+         sta pn_key
+         sec
+         rts
+
+* act on pn_key
+pndo     stz pn_close
+         lda pn_about           ; the About page: any key goes back
+         beq :ed
+         stz pn_about
+         rts
+:ed      lda pn_edit
+         beq :menu
+         jmp pnedit
+:menu    stz pn_msg
+         lda pn_key
+         cmp #'a'
+         bcc :up
+         cmp #'z'+1
+         bcs :up
+         and #$DF               ; upper case
+:up      cmp #$1B
+         beq :close
+         cmp #'1'
+         beq :disk
+         cmp #'2'
+         beq :eth
+         cmp #'3'
+         beq :spk
+         cmp #'S'
+         bne *+5
+         jmp :save
+         cmp #'R'
+         beq :rst
+         cmp #'A'
+         beq :ab
+         cmp #'Q'
+         beq :quit
+         rts
+:close   inc pn_close
+         rts
+:quit    inc pn_quit
+         inc pn_close
+         rts
+:ab      inc pn_about
+         rts
+:disk    ldx #0                 ; edit a copy of the path
+         sep #$20
+:dc      cpx hdname
+         bcs :dd
+         lda hdn_s,x
+         sta pn_line,x
+         inx
+         bra :dc
+:dd      rep #$20
+         stx pn_len
+         inc pn_edit
+         rts
+:eth     lda cf_eth             ; off, 1..7, off...
+         inc
+         cmp #8
+         bcc :e1
+         lda #0
+:e1      cmp slot               ; not the PC Transporter's own slot
+         bne :e2
+         inc
+         cmp #8
+         bcc :e2
+         lda #0
+:e2      sta cf_eth
+         lda #m_pnext
+         sta pn_msg
+         rts
+:spk     lda spk_off
+         eor #1
+         sta spk_off
+         rts
+:rst     sep #$30               ; Control-Alt-Delete to the PC
+         mx %11
+         lda #$1D
+         jsr kq_put
+         lda #$38
+         jsr kq_put
+         lda #$53
+         jsr kq_put
+         lda #$D3
+         jsr kq_put
+         lda #$B8
+         jsr kq_put
+         lda #$9D
+         jsr kq_put
+         rep #$30
+         mx %00
+         inc pn_close
+         rts
+:save    jsr cfgsave
+         rts
+
+* the line editor for the disk path
+pnedit   lda pn_key
+         cmp #$1B               ; Esc: as it was
+         beq :off
+         cmp #13                ; Return: take it
+         beq :ok
+         cmp #$7F
+         beq :del
+         cmp #8                 ; left arrow / backspace
+         beq :del
+         cmp #' '
+         bcc :r
+         ldx pn_len
+         cpx #99
+         bcs :r
+         sep #$20
+         sta pn_line,x
+         rep #$20
+         inc pn_len
+:r       rts
+:del     lda pn_len
+         beq :r
+         dec pn_len
+         rts
+:ok      lda pn_len
+         beq :off
+         ldx #0
+         sep #$20
+:c       cpx pn_len
+         bcs :cd
+         lda pn_line,x
+         sta hdn_s,x
+         inx
+         bra :c
+:cd      rep #$20
+         stx hdname
+         lda #m_pnext
+         sta pn_msg
+:off     stz pn_edit
+         rts
+
+* ---- the panel's text ----
+pnbuild  ldy #0                 ; clear: grey spaces
+         lda #$0720
+:cl      sta [8],y
+         iny
+         iny
+         cpy #4000
+         bcc :cl
+         lda pn_about
+         beq :main
+         jmp pnabout
+:main    lda #$7020             ; title bar, inverse
+         ldy #0
+:tb      sta [8],y
+         iny
+         iny
+         cpy #PNROWB
+         bcc :tb
+         lda #$70
+         sta pn_attr
+         ldx #m_pntitle
+         ldy #0*PNROWB+2
+         jsr pnstr
+         lda #$0F
+         sta pn_attr
+         ldx #m_pnname
+         ldy #2*PNROWB+2
+         jsr pnstr
+         lda #$07
+         sta pn_attr
+         ldx #m_pncopy
+         ldy #3*PNROWB+2
+         jsr pnstr
+         ldx #m_pn1
+         ldy #5*PNROWB+4
+         jsr pnstr
+         ldx #m_pn2
+         ldy #6*PNROWB+4
+         jsr pnstr
+         ldx #m_pn3
+         ldy #7*PNROWB+4
+         jsr pnstr
+         ldx #m_pnS
+         ldy #9*PNROWB+4
+         jsr pnstr
+         ldx #m_pnR
+         ldy #10*PNROWB+4
+         jsr pnstr
+         ldx #m_pnA
+         ldy #11*PNROWB+4
+         jsr pnstr
+         ldx #m_pnQ
+         ldy #12*PNROWB+4
+         jsr pnstr
+         ldx #m_pnE
+         ldy #13*PNROWB+4
+         jsr pnstr
+         lda #$0F                ; the values, bright
+         sta pn_attr
+         lda pn_edit            ; 1: the disk path (or the line being edited)
+         bne :edl
+         ldx #hdn_s
+         lda hdname
+         ldy #5*PNROWB+80
+         jsr pnstrn
+         bra :v2
+:edl     ldx #pn_line
+         lda pn_len
+         ldy #5*PNROWB+80
+         jsr pnstrn
+         lda pn_len             ; the cursor: an inverse space
+         asl
+         clc
+         adc #5*PNROWB+80
+         tay
+         lda #$7020
+         sta [8],y
+         lda #$07
+         sta pn_attr
+         ldx #m_pnedit
+         ldy #15*PNROWB+4
+         jsr pnstr
+         lda #$0F
+         sta pn_attr
+:v2      lda cf_eth             ; 2: the network
+         bne :es
+         ldx #m_pnoff
+         ldy #6*PNROWB+80
+         jsr pnstr
+         bra :v3
+:es      ldx #m_pnslot
+         ldy #6*PNROWB+80
+         jsr pnstr
+         lda cf_eth
+         ora #$0F30
+         ldy #6*PNROWB+80+10
+         sta [8],y
+:v3      ldx #m_pnon            ; 3: the speaker
+         lda spk_off
+         beq :v3a
+         ldx #m_pnoff
+:v3a     ldy #7*PNROWB+80
+         jsr pnstr
+         lda #$07
+         sta pn_attr
+         lda pn_msg             ; the last message
+         beq :r
+         tax
+         ldy #17*PNROWB+4
+         jsr pnstr
+         lda pn_err
+         beq :r
+         stz pn_err
+         lda pn_errn            ; error number in hex after it
+         jsr pnhex
+:r       rts
+
+pnabout  lda #$0F
+         sta pn_attr
+         ldx #m_ab1
+         ldy #3*PNROWB+8
+         jsr pnstr
+         lda #$07
+         sta pn_attr
+         ldx #m_ab2
+         ldy #4*PNROWB+8
+         jsr pnstr
+         ldx #m_ab3
+         ldy #5*PNROWB+8
+         jsr pnstr
+         ldx #m_ab4
+         ldy #7*PNROWB+8
+         jsr pnstr
+         ldx #m_ab5
+         ldy #8*PNROWB+8
+         jsr pnstr
+         ldx #m_ab6
+         ldy #9*PNROWB+8
+         jsr pnstr
+         ldx #m_ab7
+         ldy #11*PNROWB+8
+         jsr pnstr
+         ldx #m_ab8
+         ldy #12*PNROWB+8
+         jsr pnstr
+         ldx #m_ab9
+         ldy #13*PNROWB+8
+         jsr pnstr
+         ldx #m_ab10
+         ldy #16*PNROWB+8
+         jsr pnstr
+         rts
+
+* zero-ended string at X -> the panel at offset Y, attribute pn_attr;
+* Y ends after it
+pnstr    sep #$20
+:l       lda: 0,x
+         beq :e
+         sta [8],y
+         iny
+         lda pn_attr
+         sta [8],y
+         iny
+         inx
+         bra :l
+:e       rep #$20
+         rts
+
+* A characters at X -> the panel at offset Y
+pnstrn   sta pn_n
+         sep #$20
+:l       lda pn_n
+         beq :e
+         lda: 0,x
+         sta [8],y
+         iny
+         lda pn_attr
+         sta [8],y
+         iny
+         inx
+         dec pn_n
+         bra :l
+:e       rep #$20
+         rts
+
+* A (byte) in hex -> the panel at offset Y
+pnhex    sta pn_n
+         lsr
+         lsr
+         lsr
+         lsr
+         jsr :d
+         lda pn_n
+:d       and #$000F
+         cmp #10
+         bcc :n
+         adc #6
+:n       adc #'0'
+         ora #$0700
+         sta [8],y
+         iny
+         iny
+         rts
+
+* ---- PCT.CONFIG written back ----
+cfgsave  ldx #0                 ; the text, in the 32 KB buffer after the
+         ldy #4000              ; panel: from cfg_head, then the settings
+:h       lda cfg_head,x
+         and #$00FF
+         beq :hd
+         jsr cfput
+         inx
+         bra :h
+:hd      ldx #0
+:k1      lda kw_disk,x          ; DISK path
+         and #$00FF
+         beq :k1d
+         jsr cfput
+         inx
+         bra :k1
+:k1d     lda #' '
+         jsr cfput
+         ldx #0
+:p       cpx hdname
+         bcs :pd
+         lda hdn_s,x
+         and #$00FF
+         jsr cfput
+         inx
+         bra :p
+:pd      lda #13
+         jsr cfput
+         lda cf_eth             ; ETHER n (or a comment)
+         bne :e
+         lda #'#'
+         jsr cfput
+:e       ldx #0
+:k2      lda kwtab,x
+         and #$00FF
+         beq :k2d
+         jsr cfput
+         inx
+         bra :k2
+:k2d     lda #' '
+         jsr cfput
+         lda cf_eth
+         bne :e2
+         lda #4                 ; the usual slot, as an example
+:e2      ora #'0'
+         jsr cfput
+         lda #13
+         jsr cfput
+         lda spk_off            ; SPEAKER OFF
+         beq :w
+         ldx #0
+:k3      lda kw_spk,x
+         and #$00FF
+         beq :k3d
+         jsr cfput
+         inx
+         bra :k3
+:k3d     ldx #0
+:k4      lda m_off,x
+         and #$00FF
+         beq :k4d
+         jsr cfput
+         inx
+         bra :k4
+:k4d     lda #13
+         jsr cfput
+:w       tya
+         sec
+         sbc #4000
+         sta cfw_req
+         lda 4
+         clc
+         adc #4000
+         sta cfw_buf
+         lda 6
+         sta cfw_buf+2
+         GSOS $2002;cfdp        ; DestroyGS (no matter if it is not there)
+         GSOS $2001;cfcrp       ; CreateGS, a text file
+         bcs :err
+         GSOS $2010;cfop2       ; OpenGS
+         bcs :err
+         lda cfop2_ref
+         sta cfw_ref
+         sta cfc_ref
+         GSOS $2013;cfwp        ; WriteGS
+         php
+         pha
+         GSOS $2014;cfcp        ; CloseGS
+         pla
+         plp
+         bcs :err
+         lda #m_pnsaved
+         sta pn_msg
+         rts
+:err     and #$00FF
+         sta pn_errn
+         lda #m_pnserr
+         sta pn_msg
+         inc pn_err
+         rts
+
+* A (byte) -> [4] + Y, Y moves on
+cfput    sep #$20
+         sta [4],y
+         rep #$20
+         iny
+         rts
+
+* ---- data ----
+pn_s8    dw 0
+pn_s10   dw 0
+pn_key   dw 0
+pn_edit  dw 0
+pn_about dw 0
+pn_close dw 0
+pn_quit  dw 0
+pn_msg   dw 0
+pn_err   dw 0
+pn_errn  dw 0
+pn_attr  dw 0
+pn_n     dw 0
+pn_len   dw 0
+pn_line  ds 100
+cf_eth   dw 0
+spk_off  dw 0
+cfdp     dw 1
+         adrl cfname
+cfcrp    dw 3
+         adrl cfname
+         dw $C3
+         dw $04                 ; TXT
+cfop2    dw 3
+cfop2_ref dw 0
+         adrl cfname
+         dw 2                   ; write
+cfwp     dw 4
+cfw_ref  dw 0
+cfw_buf  adrl 0
+cfw_req  adrl 0
+         adrl 0
+cfg_head asc '# PCT.CONFIG - written by PCT.GS (Open Apple-Esc in PCT.GS changes it)',0D,00
+kw_spk   asc 'SPEAKER ',00
+m_off    asc 'OFF',00
+m_pntitle asc 'PCT.GS 0.2 - Settings',00
+m_pnname asc 'PCT.GS - the PC Transporter under GS/OS',00
+m_pncopy asc '(C) 2026 Michele Di Paola - MIT License - github.com/Micheledipaola/pct-tools',00
+m_pn1    asc '1   Hard disk image (DISK)',00
+m_pn2    asc '2   Network card for Ether (ETHER)',00
+m_pn3    asc '3   PC speaker',00
+m_pnS    asc 'S   Save these settings in PCT.CONFIG',00
+m_pnR    asc 'R   Restart the PC (Control-Alt-Delete)',00
+m_pnA    asc 'A   About PCT.GS',00
+m_pnQ    asc 'Q   Quit PCT.GS',00
+m_pnE    asc 'Esc Back to the PC',00
+m_pnedit asc 'Type the path of the image, then Return (Esc: leave it as it was).',00
+m_pnoff  asc 'off',00
+m_pnon   asc 'on',00
+m_pnslot asc 'slot ',00
+m_pnext  asc 'Save, then start PCT.GS again: disk and network change then.',00
+m_pnsaved asc 'Saved in PCT.CONFIG. The disk and the network change at the next start.',00
+m_pnserr asc 'PCT.CONFIG could not be written. GS/OS error $',00
+m_ab1    asc 'PCT.GS 0.2 - the PC Transporter under GS/OS',00
+m_ab2    asc '(C) 2026 Michele Di Paola',00
+m_ab3    asc 'MIT License - github.com/Micheledipaola/pct-tools',00
+m_ab4    asc 'Runs MS-DOS on the Applied Engineering PC Transporter in place of',00
+m_ab5    asc 'AEPC.SYSTEM: hard disk, screen, keyboard, mouse, clock, shared',00
+m_ab6    asc 'folders (PRODRIVE) and the network (Ether + PCTPKT).',00
+m_ab7    asc 'Thanks to Applied Engineering for the PC Transporter, to Daniel',00
+m_ab8    asc 'Hepper for font8x8 (public domain, the screen font) and to',00
+m_ab9    asc 'Michael Brutman for mTCP.',00
+m_ab10   asc 'Press any key.',00

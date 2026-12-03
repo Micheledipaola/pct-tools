@@ -99,7 +99,9 @@ cfgread  lda 4                  ; read it into the 32 KB buffer
          sta cf_len
          jsr cfparse
          inc cf_found
-:r       lda eth_slot           ; register base: $80 + slot * 16
+:r       lda eth_slot           ; the panel starts from these
+         sta cf_eth
+         lda eth_slot           ; register base: $80 + slot * 16
          asl
          asl
          asl
@@ -112,7 +114,8 @@ cfparse  sep #$20
          mx %10
          ldy #0
 :line    cpy cf_len
-         bcs :done
+         bcc *+5
+         jmp :done
          jsr cfsp
          ldx #0
          jsr cfkw
@@ -120,6 +123,27 @@ cfparse  sep #$20
          ldx #kw_disk-kwtab
          jsr cfkw
          bcs :disk
+         ldx #kw_spk2-kwtab
+         jsr cfkw
+         bcs :spk
+         bra :skip
+:spk     jsr cfsp               ; SPEAKER OFF
+         cpy cf_len
+         bcc *+5
+         jmp :done
+         lda [4],y
+         jsr upper
+         cmp #'O'
+         bne :skip
+         iny
+         cpy cf_len
+         bcs :done
+         lda [4],y
+         jsr upper
+         cmp #'F'
+         bne :skip
+         lda #1
+         sta spk_off
          bra :skip
 :eth     jsr cfsp
          cpy cf_len
@@ -159,9 +183,11 @@ cfparse  sep #$20
          lda [4],y
          iny
          cmp #13
-         beq :line
+         bne *+5
+         jmp :line
          cmp #10
-         beq :line
+         bne *+5
+         jmp :line
          bra :skip
 :done    rep #$20
          mx %00
@@ -203,6 +229,7 @@ cfkw     phy
 
 kwtab    asc 'ETHER',00
 kw_disk  asc 'DISK',00
+kw_spk2  asc 'SPEAKER',00
 cf_len   dw 0
 cf_c     dw 0
 cf_found dw 0
