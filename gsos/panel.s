@@ -101,12 +101,19 @@ pndo     stz pn_close
          cmp #'2'
          beq :eth
          cmp #'3'
-         beq :spk
+         bne *+5
+         jmp :spk
+         cmp #'4'
+         beq :prn
+         cmp #'5'
+         bne *+5
+         jmp :com
          cmp #'S'
          bne *+5
          jmp :save
          cmp #'R'
-         beq :rst
+         bne *+5
+         jmp :rst
          cmp #'A'
          beq :ab
          cmp #'Q'
@@ -144,6 +151,39 @@ pndo     stz pn_close
          lda #0
 :e2      sta cf_eth
          lda #m_pnext
+         sta pn_msg
+         rts
+:prn     jsr lpclose            ; off -> file -> printer port -> off
+         lda lp_mode
+         inc
+         cmp #3
+         bcc :p1
+         lda #0
+:p1      sta lp_mode
+         cmp #2
+         bne :p2
+         lda lp_baud
+         sta sc_baud
+         jsr baudtc
+         ldx #1
+         jsr sccinit
+:p2      jmp lpstat16
+:com     lda c1_on              ; off -> modem port -> printer port -> off
+         beq :cm
+         lda c1_ch
+         bne :coff
+         lda #1
+         sta c1_ch
+         bra :cinit
+:coff    stz c1_on
+         rts
+:cm      lda #1
+         sta c1_on
+         stz c1_ch
+:cinit   lda #10
+         ldx c1_ch
+         jsr sccinit
+         lda #m_pncom
          sta pn_msg
          rts
 :spk     lda spk_off
@@ -254,20 +294,26 @@ pnbuild  ldy #0                 ; clear: grey spaces
          ldx #m_pn3
          ldy #7*PNROWB+4
          jsr pnstr
-         ldx #m_pnS
+         ldx #m_pn4
+         ldy #8*PNROWB+4
+         jsr pnstr
+         ldx #m_pn5
          ldy #9*PNROWB+4
          jsr pnstr
-         ldx #m_pnR
-         ldy #10*PNROWB+4
-         jsr pnstr
-         ldx #m_pnA
+         ldx #m_pnS
          ldy #11*PNROWB+4
          jsr pnstr
-         ldx #m_pnQ
+         ldx #m_pnR
          ldy #12*PNROWB+4
          jsr pnstr
-         ldx #m_pnE
+         ldx #m_pnA
          ldy #13*PNROWB+4
+         jsr pnstr
+         ldx #m_pnQ
+         ldy #14*PNROWB+4
+         jsr pnstr
+         ldx #m_pnE
+         ldy #15*PNROWB+4
          jsr pnstr
          lda #$0F                ; the values, bright
          sta pn_attr
@@ -292,7 +338,7 @@ pnbuild  ldy #0                 ; clear: grey spaces
          lda #$07
          sta pn_attr
          ldx #m_pnedit
-         ldy #15*PNROWB+4
+         ldy #19*PNROWB+4
          jsr pnstr
          lda #$0F
          sta pn_attr
@@ -315,12 +361,42 @@ pnbuild  ldy #0                 ; clear: grey spaces
          ldx #m_pnoff
 :v3a     ldy #7*PNROWB+80
          jsr pnstr
+         lda lp_mode            ; 4: the printer
+         bne :v4a
+         ldx #m_pnoff
+         ldy #8*PNROWB+80
+         jsr pnstr
+         bra :v5
+:v4a     cmp #2
+         beq :v4p
+         ldx #m_pnfile
+         ldy #8*PNROWB+80
+         jsr pnstr
+         ldx #lpp_s
+         lda lp_path
+         cmp #35
+         bcc :v4n
+         lda #35
+:v4n     jsr pnstrn
+         bra :v5
+:v4p     ldx #m_pnpp
+         ldy #8*PNROWB+80
+         jsr pnstr
+:v5      ldx #m_pnoff           ; 5: COM1
+         lda c1_on
+         beq :v5a
+         ldx #m_pnmp
+         lda c1_ch
+         beq :v5a
+         ldx #m_pnpp
+:v5a     ldy #9*PNROWB+80
+         jsr pnstr
          lda #$07
          sta pn_attr
          lda pn_msg             ; the last message
          beq :r
          tax
-         ldy #17*PNROWB+4
+         ldy #21*PNROWB+4
          jsr pnstr
          lda pn_err
          beq :r
@@ -482,7 +558,53 @@ cfgsave  ldx #0                 ; the text, in the 32 KB buffer after the
          bra :k4
 :k4d     lda #13
          jsr cfput
-:w       tya
+:w       ldx #0                 ; PRINTER
+:k5      lda kw_prn,x
+         and #$00FF
+         beq :k5d
+         jsr cfput
+         inx
+         bra :k5
+:k5d     lda #' '
+         jsr cfput
+         lda lp_mode
+         bne :k6
+         ldx #kw_off
+         jsr cfputs
+         bra :k8
+:k6      cmp #2
+         beq :k7
+         ldx #0
+:k6l     cpx lp_path
+         bcs :k8
+         lda lpp_s,x
+         and #$00FF
+         jsr cfput
+         inx
+         bra :k6l
+:k7      ldx #kw_port1
+         jsr cfputs
+         lda #' '
+         jsr cfput
+         lda lp_baud
+         jsr cfdec
+:k8      lda #13
+         jsr cfput
+         ldx #kw_com            ; COM1
+         jsr cfputs
+         lda #' '
+         jsr cfput
+         ldx #kw_off
+         lda c1_on
+         beq :k9
+         ldx #kw_port2
+         lda c1_ch
+         beq :k9
+         ldx #kw_port1
+:k9      jsr cfputs
+         lda #13
+         jsr cfput
+         tya
          sec
          sbc #4000
          sta cfw_req
@@ -516,6 +638,39 @@ cfgsave  ldx #0                 ; the text, in the 32 KB buffer after the
          sta pn_msg
          inc pn_err
          rts
+
+* the zero-ended string at X -> [4] + Y
+cfputs   lda: 0,x
+         and #$00FF
+         beq :r
+         jsr cfput
+         inx
+         bra cfputs
+:r       rts
+
+* A (word) in decimal -> [4] + Y
+cfdec    ldx #0                 ; digits, lowest first, on the stack
+:d       sta pd_n
+         stz pd_q
+:div     lda pd_n               ; pd_n / 10
+         cmp #10
+         bcc :dd
+         sbc #10
+         sta pd_n
+         inc pd_q
+         bra :div
+:dd      pha                    ; the remainder
+         inx
+         lda pd_q
+         bne :d
+:out     pla
+         ora #'0'
+         jsr cfput
+         dex
+         bne :out
+         rts
+pd_n     dw 0
+pd_q     dw 0
 
 * A (byte) -> [4] + Y, Y moves on
 cfput    sep #$20
@@ -559,12 +714,18 @@ cfw_req  adrl 0
 cfg_head asc '# PCT.CONFIG - written by PCT.GS (Open Apple-Esc in PCT.GS changes it)',0D,00
 kw_spk   asc 'SPEAKER ',00
 m_off    asc 'OFF',00
-m_pntitle asc 'PCT.GS 0.2 - Settings',00
+m_pntitle asc 'PCT.GS 0.3 - Settings',00
 m_pnname asc 'PCT.GS - the PC Transporter under GS/OS',00
 m_pncopy asc '(C) 2026 Michele Di Paola - MIT License - github.com/Micheledipaola/pct-tools',00
 m_pn1    asc '1   Hard disk image (DISK)',00
 m_pn2    asc '2   Network card for Ether (ETHER)',00
 m_pn3    asc '3   PC speaker',00
+m_pn4    asc '4   Printer, LPT1 (PRINTER)',00
+m_pn5    asc '5   Serial port, COM1 (COM1)',00
+m_pnfile asc 'file ',00
+m_pnpp   asc 'printer port',00
+m_pnmp   asc 'modem port',00
+m_pncom  asc 'Restart the PC (R) so that DOS finds COM1.',00
 m_pnS    asc 'S   Save these settings in PCT.CONFIG',00
 m_pnR    asc 'R   Restart the PC (Control-Alt-Delete)',00
 m_pnA    asc 'A   About PCT.GS',00
@@ -577,7 +738,7 @@ m_pnslot asc 'slot ',00
 m_pnext  asc 'Save, then start PCT.GS again: disk and network change then.',00
 m_pnsaved asc 'Saved in PCT.CONFIG. The disk and the network change at the next start.',00
 m_pnserr asc 'PCT.CONFIG could not be written. GS/OS error $',00
-m_ab1    asc 'PCT.GS 0.2 - the PC Transporter under GS/OS',00
+m_ab1    asc 'PCT.GS 0.3 - the PC Transporter under GS/OS',00
 m_ab2    asc '(C) 2026 Michele Di Paola',00
 m_ab3    asc 'MIT License - github.com/Micheledipaola/pct-tools',00
 m_ab4    asc 'Runs MS-DOS on the Applied Engineering PC Transporter in place of',00

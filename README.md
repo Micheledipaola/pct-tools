@@ -11,7 +11,7 @@ hardware. They were developed and tested in the
 | Tool | What it does |
 |---|---|
 | [`prodrive/`](prodrive/) | **PRODRIVE.COM**: a ProDOS directory as a DOS drive (`DIR`, `COPY`, `TYPE`, `DEL`...), with ProDOS text files read and written as DOS text |
-| [`gsos/`](gsos/), [`docs/GSOS_PORT.md`](docs/GSOS_PORT.md) | **PCT.GS** (in progress): a native GS/OS host to replace `AEPC.SYSTEM`. It boots MS-DOS from `MSDOSVOL` through GS/OS and runs it on the IIgs's own screen, keyboard and mouse (Windows 3.0 runs), with the IIgs clock, card interrupts through GS/OS, PRODRIVE folders on any GS/OS volume, and the network through Ether |
+| [`gsos/`](gsos/), [`docs/GSOS_PORT.md`](docs/GSOS_PORT.md) | **PCT.GS** (in progress): a native GS/OS host to replace `AEPC.SYSTEM`. It boots MS-DOS from `MSDOSVOL` through GS/OS and runs it on the IIgs's own screen, keyboard and mouse (Windows 3.0 runs), with the IIgs clock, card interrupts through GS/OS, PRODRIVE folders on any GS/OS volume, the network through Ether, a printer (file or printer port), COM1 on an IIgs serial port, and a settings panel. [`gsos/disk/`](gsos/disk/) builds a 32 MB boot volume |
 | [`docs/AEPC_PROTOCOL.md`](docs/AEPC_PROTOCOL.md) | What `AEPC.SYSTEM` does for the V30: start-up, IRQ, every PC port, hard disk, clock, floppy, mailbox |
 | [`tools/dis816.py`](tools/) | 6502/65816 flow-tracing disassembler (Merlin 32 output); with `aepc_cfg.py` it rebuilds a byte-identical source of your own `AEPC.SYSTEM` |
 | [`net/`](net/) | **ETHER** + **PCTPKT.COM**: networking. ETHER is an AE device driver that exposes the registers of another slot as PC I/O ports. PCTPKT is a packet driver for an Uthernet II (W5100) or a CoGS card. mTCP, WATTCP and other packet driver programs run on top |

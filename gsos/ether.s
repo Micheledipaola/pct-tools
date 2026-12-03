@@ -119,14 +119,91 @@ cfparse  sep #$20
          jsr cfsp
          ldx #0
          jsr cfkw
-         bcs :eth
+         bcc *+5
+         jmp :eth
          ldx #kw_disk-kwtab
          jsr cfkw
-         bcs :disk
+         bcc *+5
+         jmp :disk
          ldx #kw_spk2-kwtab
          jsr cfkw
-         bcs :spk
-         bra :skip
+         bcc *+5
+         jmp :spk
+         ldx #kw_prn-kwtab
+         jsr cfkw
+         bcs :prn
+         ldx #kw_com-kwtab
+         jsr cfkw
+         bcc :sk0
+         jmp :com
+:sk0     jmp :skip
+:prn     jsr cfsp               ; PRINTER OFF / PORT1 [baud] / a file
+         ldx #kw_off-kwtab
+         jsr cfkw
+         bcc :p1
+         stz lp_mode
+         jmp :skip
+:p1      ldx #kw_port1-kwtab
+         jsr cfkw
+         bcc :p2
+         lda #2
+         sta lp_mode
+         jsr cfsp
+         jsr cfnum
+         rep #$20
+         lda cf_num
+         beq :p1d
+         sta lp_baud
+:p1d     sep #$20
+         jmp :skip
+:p2      lda #1
+         sta lp_mode
+         ldx #0
+:pc      cpy cf_len
+         bcs :pd
+         lda [4],y
+         cmp #13
+         beq :pd
+         cmp #10
+         beq :pd
+         sta lpp_s,x
+         inx
+         iny
+         cpx #100
+         bcc :pc
+:pd      cpx #0
+         beq :pz
+         lda lpp_s-1,x
+         cmp #' '
+         bne :pz
+         dex
+         bra :pd
+:pz      cpx #0
+         bne :pk
+         jmp :skip
+:pk      stx lp_path
+         jmp :skip
+:com     jsr cfsp               ; COM1 OFF / PORT2 / PORT1
+         ldx #kw_off-kwtab
+         jsr cfkw
+         bcc :c1
+         stz c1_on
+         jmp :skip
+:c1      ldx #kw_port1-kwtab
+         jsr cfkw
+         bcc :c2
+         lda #1
+         sta c1_ch
+         sta c1_on
+         jmp :skip
+:c2      ldx #kw_port2-kwtab
+         jsr cfkw
+         bcs :c3
+         jmp :skip
+:c3      stz c1_ch
+         lda #1
+         sta c1_on
+         jmp :skip
 :spk     jsr cfsp               ; SPEAKER OFF
          cpy cf_len
          bcc *+5
@@ -194,6 +271,35 @@ cfparse  sep #$20
          rts
 
          mx %10
+* a decimal number at Y -> cf_num
+cfnum    stz cf_num
+         stz cf_num+1
+:l       cpy cf_len
+         bcs :r
+         lda [4],y
+         cmp #'0'
+         bcc :r
+         cmp #'9'+1
+         bcs :r
+         rep #$20
+         and #$000F
+         pha
+         lda cf_num             ; * 10 + the digit
+         asl
+         sta cf_t
+         asl
+         asl
+         clc
+         adc cf_t
+         clc
+         adc 1,s
+         sta cf_num
+         pla
+         sep #$20
+         iny
+         bra :l
+:r       rts
+
 cfsp     cpy cf_len
          bcs :r
          lda [4],y
@@ -230,7 +336,14 @@ cfkw     phy
 kwtab    asc 'ETHER',00
 kw_disk  asc 'DISK',00
 kw_spk2  asc 'SPEAKER',00
+kw_prn   asc 'PRINTER',00
+kw_com   asc 'COM1',00
+kw_off   asc 'OFF',00
+kw_port1 asc 'PORT1',00
+kw_port2 asc 'PORT2',00
 cf_len   dw 0
+cf_num   dw 0
+cf_t     dw 0
 cf_c     dw 0
 cf_found dw 0
 cfop     dw 3

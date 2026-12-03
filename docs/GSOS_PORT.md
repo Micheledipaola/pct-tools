@@ -1,6 +1,7 @@
 # PCT.GS: the PC Transporter under GS/OS
 
-Status: **phases 1-6 done, phase 7 started** (3 Dec 2026). Under GS/OS, PCT.GS boots
+Status: **phases 1-6 done, phase 7 under way** (3 Dec 2026). A ready
+32 MB boot volume is made by [`gsos/disk/mkhd.sh`](../gsos/disk/). Under GS/OS, PCT.GS boots
 MS-DOS from `MSDOSVOL`. It takes the IIgs keyboard and draws the PC's text
 screen on Super Hi-Res, so DOS is usable on the IIgs's own monitor with no
 Color Switch. The date and time come from the IIgs clock.
@@ -26,6 +27,22 @@ when PCT.GS is `START`), one per line, `#` for comments:
     DISK /PRODOS32MB/MSDOSVOL    # the PC's hard disk image
     ETHER 4                      # the network card's slot (none: no line)
     SPEAKER OFF                  # no clicks from the PC speaker
+    PRINTER /PCT.GS/LPT1.TXT     # LPT1 to a file; PORT1 9600 = printer port; OFF
+    COM1 PORT2                   # COM1 on the modem port; PORT1; OFF
+
+**Printer (LPT1, 3BC-3BE)**: a byte goes out on the strobe. It goes to a
+file on any GS/OS volume (CR LF becomes CR, as IIgs text; the file is
+closed after 5 idle seconds) or to the printer port at the given speed.
+The status reads busy while PCT.GS's buffer is nearly full, so the BIOS
+waits. AE's INT 17h does not mask the status's low bits, so they read 0.
+
+**COM1 (3F8-3FF)**: an 8250 on an IIgs serial port. The PC's divisor sets
+the speed (115200 / divisor, as on a PC), data goes both ways through
+buffers, IRQ 4 for received data and a free transmitter (with OUT2). The
+Z8530 SCC is driven directly and polled, so nothing else (AppleTalk) may
+use that port meanwhile; receiving is reliable at the usual modem speeds.
+Tested in EmuBuddy: `COPY` to `PRN` (file and printer port), `ECHO` to
+`COM1` and `COPY COM1` from the modem port.
 
 ![MS-DOS under PCT.GS](pctgs-dos.png)
 
@@ -251,7 +268,7 @@ checksums and a lower rate. This must be measured on real hardware early
 | # | Step | Status |
 |---|---|---|
 | 7.1 | Settings panel (Open Apple-Esc, AE's hotkey too), About page, credits | **done** |
-| 7.2 | Printer and serial: LPT through the Print Manager or the serial port, COM through the SCC | |
+| 7.2 | Printer and serial: LPT1 to a file or the printer port, COM1 on an SCC port; a 32 MB boot volume (`gsos/disk`) | **done** |
 | 7.3 | Floppy drives: 3.5" and 5.25" disks for the PC's A: and B: | |
 | 7.4 | Shared folders without PRODRIVE's limits: new mailbox commands for long names, `SET_MARK`, rename | |
 | 7.5 | EMS in IIgs memory | |

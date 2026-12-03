@@ -86,8 +86,13 @@ start    phk
          jsr puts
          pla
          jsr puthex16
+         jsr newline
+         ldx #m_biosh
+         jsr puts
          jmp idle
-:biosok  lda biosln
+:biosok  ldx #m_biosok
+         jsr puts
+         lda biosln
          jsr puthex16
          ldx #m_bytes
          jsr puts
@@ -109,13 +114,15 @@ start    phk
          jsr hdopen
          bcc :hdok
          pha
-         ldx #m_err
+         ldx #m_hderr
          jsr puts
          pla
          jsr puthex16
          jsr newline
          bra :run
-:hdok    lda hdcyl
+:hdok    ldx #m_cylh
+         jsr puts
+         lda hdcyl
          jsr puthex16
          ldx #m_cyl
          jsr puts
@@ -124,6 +131,7 @@ start    phk
 :run     jsr scralloc
          jsr mouseinit
          jsr routing
+         jsr serinit
          jsr irqon
 
 * -- run --
@@ -150,7 +158,8 @@ mainloop jsr service
          lda hdcmd
          beq :key
          jsr hddo
-:key     jsr mbpoll
+:key     jsr sersvc
+         jsr mbpoll
          lda mb_quit
          bne :quit
          jsr keyin
@@ -170,6 +179,7 @@ mainloop jsr service
          plp
          brl mainloop
 :quit    jsr mbshut
+         jsr lpclose
          jsr irqoff
          jsr v30halt
          sep #$20
@@ -180,7 +190,7 @@ mainloop jsr service
          GSOS $2029;quitp        ; QuitGS
          brk $00
 
-idle     ldx #m_quit
+idle     ldx #m_anykey
          jsr puts
 :wait    sep #$20
          ldal $00C000
@@ -477,7 +487,19 @@ ethtab   dw $0300               ; Ether: 300-30F, 316 (only with a slot)
          dfb $FF
          dw $0316
          dfb $0F
-routetab dw $0000
+routetab dw $03BC               ; LPT1: data, status, control
+         dfb $FF
+         dw $03BE
+         dfb $FF
+         dw $03F8               ; COM1: the 8250
+         dfb $FF
+         dw $03FA
+         dfb $FF
+         dw $03FC
+         dfb $FF
+         dw $03FE
+         dfb $FF
+         dw $0000
          dfb $FF
          dw $0002
          dfb $FF
@@ -604,9 +626,18 @@ portwr   lda acc_port+1
          cmp #$03
          bne :p2
          lda acc_port
+         cmp #$F8
+         bcc :nc1
+         jmp c1wr
+:nc1     cmp #$BC
+         bcc :nlw
+         cmp #$C0
+         bcc :lpt
+:nlw
          cmp #$17
          bcs :cga
          jmp ethwr
+:lpt     jmp lptwr
 :cga     jmp cgawr
 :p2      cmp #$02
          bne :p0
@@ -683,14 +714,23 @@ portrd   lda acc_port+1
          cmp #$C0
          beq :clk
          cmp #$F8
-         bcc :ff
+         bcs *+5
+         jmp :ff
          jmp comrd
 :clk     jmp clock
 :lo      lda acc_port+1
          cmp #$03
          bne :lo2
          lda acc_port
-         cmp #$17
+         cmp #$F8
+         bcc :nc1
+         jmp c1rd
+:nc1     cmp #$BC
+         bcc :nlp
+         cmp #$C0
+         bcs :nlp
+         jmp lptrd
+:nlp     cmp #$17
          bcs :cga
          jmp ethrd
 :cga     jmp cgard
@@ -1766,6 +1806,7 @@ kq       ds 64
  put mbox.s
  put ether.s
  put panel.s
+ put serial.s
 
 
 * ---------------- the PC's screen on Super Hi-Res ----------------
@@ -2808,7 +2849,7 @@ readtx   adrl 0
 closep   dw 1
 closeref dw 0
 
-m_title asc 'PCT.GS 0.2 - PC Transporter for GS/OS'
+m_title asc 'PCT.GS 0.3 - PC Transporter for GS/OS'
  dfb 13
  asc '(C) 2026 Michele Di Paola - MIT License'
  dfb $00
@@ -2819,17 +2860,31 @@ m_nocard asc 'none found.'
  dfb $00
 m_reset asc 'V30 halted, reset, ports cleared.'
  dfb $00
-m_bios asc 'AEPCBIOS loaded: $'
+m_bios asc 'BIOS: '
+ dfb 0
+m_biosok asc 'AEPCBIOS, $'
  dfb $00
 m_bytes asc ' bytes'
  dfb $00
-m_err asc 'cannot load 9:AEPCBIOS, error $'
+m_err asc 'AEPCBIOS not found, error $'
+ dfb $00
+m_biosh asc 'Copy AEPCBIOS from your PC Transporter'
+ dfb 13
+ asc 'disk (the AEPC folder) into SYSTEM on'
+ dfb 13
+ asc 'this volume, then start again.'
+ dfb 13,13,$00
+m_hderr asc 'not found (see DISK in'
+ dfb 13
+ asc 'SYSTEM/PCT.CONFIG), error $'
  dfb $00
 m_eth asc 'Ether: network card in slot '
  dfb 0
 m_run asc 'V30 running the BIOS.'
  dfb $00
-m_hd asc 'MSDOSVOL: last cylinder $'
+m_hd asc 'PC hard disk: '
+ dfb 0
+m_cylh asc 'last cylinder $'
  dfb 0
 m_cyl asc ' (4 heads, 17 sectors)'
  dfb 0
@@ -2842,6 +2897,8 @@ m_stat3 asc '  status $'
 m_stat4 asc ' err $'
  dfb 0
 m_stat5 asc ' at $'
+ dfb 0
+m_anykey asc 'Press a key to quit.'
  dfb 0
 m_quit asc 'Open Apple-Esc: settings.'
  dfb 13
