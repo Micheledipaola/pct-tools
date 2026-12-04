@@ -20,7 +20,19 @@ EmuBuddy.
 What works: `DIR`, `CD`, `TYPE`, `COPY` in both directions, `DEL` (with
 wildcards), `RD`, and opening, reading and writing files from programs.
 
-Limits, which come from the driver's command set:
+**Under PCT.GS** (the GS/OS host in `gsos/`) PRODRIVE finds four more
+commands when it starts (it asks with `$A0`; AEPC answers "unknown") and
+then also does:
+
+- `REN` (one file or directory at a time, no wildcards) and `MD`;
+- writing anywhere in a file, going back in it and cutting it short
+  (a 0-byte write), through SET_MARK and SET_EOF — for binary files;
+  TXT files are still converted, so they are read and written in order.
+
+`RANDTEST.ASM` is the test for this: it writes, seeks back, overwrites,
+reads back and cuts a file on the drive.
+
+Limits under AEPC, which come from its driver's command set:
 
 - It keeps one ProDOS file open at a time and has no SET_MARK. Files are
   read in order; a backwards seek reopens the file and skips forward.

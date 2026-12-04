@@ -116,6 +116,21 @@ the real name when it comes back in a path. Tested in EmuBuddy on a ProDOS
 volume: `DIR`, `COPY` both ways, `TYPE`, `DEL`, free space. The system disk
 used for the tests has no HFS FST, so HFS is not tested yet.
 
+**PCT.GS's own mailbox commands (7.4)**: besides AEPC's set, PCT.GS answers
+
+| Command | Block | Does |
+|---|---|---|
+| `$A0` HELLO | `A0` | byte 1 = version, byte 2 = what is there (bit 0 SET_MARK, 1 SET_EOF, 2 RENAME, 3 folders); AEPC answers `$F2` (unknown) |
+| `$CE` SET_MARK | `CE`, position (3 bytes, high first) | the open file's mark (or the folder image's) |
+| `$D0` SET_EOF | `D0`, size (3, high first) | the open file's size |
+| `$C2` RENAME | `C2`, old path, new path (C strings) | GS/OS `ChangePath` (it may move within a volume) |
+| `$C0` CREATE | file type `$0F` | makes a folder (AEPC would make a file of that type) |
+
+PRODRIVE 1.1 asks with `$A0` when it starts and uses them: `REN`, `MD`,
+writing anywhere in a binary file, seeking back without reopening, and
+cutting a file short. Tested in EmuBuddy with `prodrive/RANDTEST.ASM`;
+under AEPC PRODRIVE 1.1 behaves as 1.0.
+
 **Ether (phase 6)**: with `ETHER n` in `PCT.CONFIG`, ports 300-30F reach
 the registers of slot `n` and port 316 runs the block transfers, as the
 ETHER driver does under AEPC (ports 310-315 stay in the dual-ported RAM).
@@ -297,7 +312,7 @@ checksums and a lower rate. This must be measured on real hardware early
 | 7.2 | Printer and serial: LPT1 to a file or the printer port, COM1 on an SCC port; a 32 MB boot volume (`gsos/disk`) | **done** |
 | 7.3 | Floppy drives A: and B: on image files, swapped from the panel (Apple drives and AE's TransDrive: not planned, they need AE's own disk format or the card's ISM) | **done** |
 | 7.3b | Floppy drive types from the images (360K / 720K), so FORMAT makes 720K | **done** |
-| 7.4 | Shared folders without PRODRIVE's limits: new mailbox commands for long names, `SET_MARK`, rename | |
+| 7.4 | Shared folders without PRODRIVE's limits: `SET_MARK`, `SET_EOF`, `RENAME`, folders (DOS names stay 8.3) | **done** |
 | 7.5 | EMS in IIgs memory | |
 | 7.6 | Second-level video: coloured 80-column text, palettes, CGA composite 16 colours | |
 | 7.7 | Speed and memory tiers: detect accelerators and extra RAM, turn the extras on only where they fit; AppleSqueezer 640×400/480 modes | |

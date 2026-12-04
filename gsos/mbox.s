@@ -78,6 +78,10 @@ mbtab    dw $C0,mbcreate
          dw $CB,mbwrite_c
          dw $CC,mbclose
          dw $AE,mbquit
+         dw $A0,mbhello         ; PCT.GS's own commands (AEPC: error $F2)
+         dw $CE,mbmark
+         dw $D0,mbseteof
+         dw $C2,mbrename
          dw 0
 
 * the card pointer = block address + A
@@ -153,6 +157,11 @@ mbcreate ldx #6
          lda mbuf+1
          and #$00FF
          sta cr_type
+         ldx #1                 ; type $0F: a folder (PCT.GS only; AEPC
+         cmp #$0F               ; would make a file of that type)
+         bne :st
+         ldx #$0D
+:st      stx cr_stor
          GSOS $2001;crp         ; CreateGS
          bcc *+5
          jmp mberr
@@ -324,6 +333,99 @@ mbshut   lda mb_open
 mbquit   lda #1
          sta mb_quit
          rts
+
+* ---- PCT.GS's own commands: a PC program finds them with $A0 ----
+* A0 HELLO      -> 1: version, 2: what is there (bit 0 SET_MARK, 1 SET_EOF,
+*                  2 RENAME, 3 CREATE of folders with type $0F)
+* CE SET_MARK   position (3, high first): the open file's mark
+* D0 SET_EOF    size (3, high first): the open file's size
+* C2 RENAME     old path, new path (C strings; may move within a volume)
+mbhello  lda #$0F04
+         sta mbuf+1
+         lda #1
+         sta mb_off
+         lda #2
+         sta mb_len
+         jmp mbwrite
+
+* the 3 bytes at mbuf+1 (high first) -> mk_pos
+mb3      lda mbuf+2
+         xba
+         sta mk_pos
+         lda mbuf+1
+         and #$00FF
+         sta mk_pos+2
+         rts
+
+mbmark   jsr mb3
+         lda mb_open
+         cmp #2
+         beq :f
+         cmp #1
+         beq :d
+         lda #$43               ; nothing open
+         jmp mberr
+:d       lda mk_pos             ; the folder image
+         cmp mb_dlen
+         bcc :d1
+         lda mb_dlen
+:d1      sta mb_dpos
+         rts
+:f       lda mb_ref
+         sta smk_ref
+         lda mk_pos
+         sta smk_pos
+         lda mk_pos+2
+         sta smk_pos+2
+         GSOS $2016;smkp        ; SetMarkGS
+         bcc :r
+         jmp mberr
+:r       rts
+
+mbseteof jsr mb3
+         lda mb_open
+         cmp #2
+         beq :f
+         lda #$43
+         jmp mberr
+:f       lda mb_ref
+         sta seof_ref
+         lda mk_pos
+         sta seof_pos
+         lda mk_pos+2
+         sta seof_pos+2
+         GSOS $2018;seofp       ; SetEOFGS
+         bcc :r
+         jmp mberr
+:r       rts
+
+mbrename ldx #1                 ; the old path -> mb_path2
+         jsr mkpath
+         bcc :o
+         jmp mberr
+:o       ldx #0
+:c       lda mb_path,x
+         sta mb_path2,x
+         inx
+         inx
+         cpx #258
+         bcc :c
+         ldx #1                 ; the new path follows the old one's 0
+         sep #$20
+:z       lda mbuf,x
+         beq :zd
+         inx
+         cpx #290
+         bcc :z
+:zd      rep #$20
+         inx
+         jsr mkpath
+         bcc :n
+         jmp mberr
+:n       GSOS $2004;chgp        ; ChangePathGS
+         bcc :r
+         jmp mberr
+:r       rts
 
 * READ (CA) and WRITE (CB)
 mbread_c lda #1
@@ -1209,12 +1311,26 @@ sy_nlen  dw 0
 pd_time  dw 0
 pd_tmp   dw 0
 mb_syn   ds 17
+mk_pos   adrl 0
+smkp     dw 3                   ; SetMarkGS
+smk_ref  dw 0
+         dw 0
+smk_pos  adrl 0
+seofp    dw 3                   ; SetEOFGS
+seof_ref dw 0
+         dw 0
+seof_pos adrl 0
+chgp     dw 2                   ; ChangePathGS
+         adrl mb_path2
+         adrl mb_path
+mb_path2 dw 0
+         ds 256
 crp      dw 5                   ; CreateGS
          adrl mb_path
          dw $C3
 cr_type  dw 0
          adrl 0
-         dw 1
+cr_stor  dw 1
 dsp      dw 1                   ; DestroyGS
          adrl mb_path
 gfp      dw 10                  ; GetFileInfoGS

@@ -60,6 +60,7 @@ r_sp		dw	0
 r_cf		db	0		; 1: return with CF set
 stkword		dw	0		; the word DOS pushed before INT 2Fh
 func		db	0
+pctgs		db	0		; 1: PCT.GS answers (more commands)
 
 ; the ProDOS file the driver has open (one at a time)
 ao_idx		db	0FFh		; files[] index, FEh = a directory, FFh none
@@ -252,9 +253,9 @@ handled:	; 2Fh subfunctions we answer
 	db	0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1	; 20-2E
 
 jumptab:
-	dw	f_none, f_rmdir, f_none, f_denied, f_none, f_chdir, f_close
+	dw	f_none, f_rmdir, f_none, f_mkdir, f_none, f_chdir, f_close
 	dw	f_commit, f_read, f_write, f_ok, f_ok, f_space, f_none
-	dw	f_ok, f_getattr, f_none, f_denied, f_none, f_delete, f_none
+	dw	f_ok, f_getattr, f_none, f_rename, f_none, f_delete, f_none
 	dw	f_none, f_open, f_create, f_none, f_none, f_none, f_ffirst
 	dw	f_fnext, f_none, f_none, f_none, f_none, f_seekend
 	times 0Ch dw f_none
@@ -770,6 +771,46 @@ fptr:
 ; files[]). With [sk_write] set, the position is the file's end: a re-open
 ; then runs to the ProDOS end of file. CF on error.
 seek_to:
+	cmp	byte [pctgs], 0
+	je	.old
+	; PCT.GS: open the file if it is not, then SET_MARK (binary files)
+	mov	[.idx], al
+	mov	[.lo], cx
+	mov	[.hi], dx
+	cmp	al, [ao_idx]
+	je	.isopen
+	call	fptr
+	lea	si, [bx+6]
+	push	bx
+	call	ae_open
+	pop	bx
+	or	al, al
+	jnz	.err
+	mov	al, [.idx]
+	mov	[ao_idx], al
+	mov	al, [bx+5]
+	mov	[ao_xlat], al
+.isopen:
+	mov	al, [.idx]
+	mov	cx, [.lo]
+	mov	dx, [.hi]
+	cmp	byte [ao_xlat], 0
+	jne	.old			; text: the sequential way
+	cmp	dx, [ao_pos+2]
+	jne	.mark
+	cmp	cx, [ao_pos]
+	je	.done
+.mark:	mov	byte [blk], 0CEh
+	mov	[blk+1], dl
+	mov	[blk+2], ch
+	mov	[blk+3], cl
+	call	aecall
+	or	al, al
+	jnz	.err
+	mov	[ao_pos], cx
+	mov	[ao_pos+2], dx
+	jmp	.done
+.old:
 	mov	[.idx], al
 	mov	[.lo], cx
 	mov	[.hi], dx
@@ -1065,6 +1106,85 @@ f_rmdir:
 .den:	jmp	f_denied
 .ok:	ret
 
+; MD (PCT.GS): CREATE with type $0F makes a ProDOS folder
+f_mkdir:
+	cmp	byte [pctgs], 0
+	jne	.go
+	jmp	f_denied
+.go:	call	ae_close
+	call	copy_fn1
+	call	resolve
+	jnc	.den			; it is there already
+	or	al, al
+	jnz	.nf
+	call	make_pdname
+	mov	si, pdname
+	call	append_si
+	mov	byte [blk], 0C0h
+	mov	byte [blk+1], 0Fh
+	mov	word [blk+2], 0
+	mov	word [blk+4], 0
+	mov	di, 6
+	mov	si, ppath
+	call	putpath
+	call	aecall
+	or	al, al
+	jnz	.den
+	ret
+.nf:	mov	ax, 3
+	jmp	fail
+.den:	jmp	f_denied
+
+; REN (PCT.GS): RENAME, old and new ProDOS paths (no wildcards)
+f_rename:
+	cmp	byte [pctgs], 0
+	jne	.go
+	jmp	f_denied
+.go:	call	ae_close
+	push	cs
+	pop	es
+	call	copy_fn1
+	call	resolve
+	jc	.nf
+	or	dx, dx
+	jnz	.den			; not the root
+	push	cs
+	pop	es
+	mov	si, ppath		; the old path
+	mov	di, scratch
+	mov	cx, PATHLEN
+	rep	movsb
+	push	ds			; SDA fn2 -> dpath
+	lds	si, [sda]
+	add	si, 11Eh
+	mov	di, dpath
+	mov	cx, 128
+	rep	movsb
+	pop	ds
+	mov	byte [dpath+128], 0
+	call	resolve
+	jnc	.den			; the new name is taken
+	or	al, al
+	jnz	.nf3
+	call	make_pdname
+	mov	si, pdname
+	call	append_si
+	mov	byte [blk], 0C2h
+	mov	di, 1
+	mov	si, scratch
+	call	putpath
+	mov	si, ppath
+	call	putpath
+	call	aecall
+	or	al, al
+	jnz	.den
+	ret
+.nf:	mov	ax, 2
+	jmp	fail
+.nf3:	mov	ax, 3
+	jmp	fail
+.den:	jmp	f_denied
+
 f_close:
 	mov	es, [r_es]
 	mov	di, [r_di]
@@ -1165,15 +1285,24 @@ f_write:
 .ok1:	mov	al, [es:di+0Bh]
 	mov	cx, [es:di+15h]
 	mov	dx, [es:di+17h]
-	; only at the end of the file
+	; under PCT.GS a binary file is written anywhere; else at its end only
+	cmp	byte [pctgs], 0
+	je	.endonly
+	call	fptr
+	cmp	byte [bx+5], 0
+	je	.anywhere
+.endonly:
 	cmp	cx, [es:di+11h]
 	jne	fw_no
 	cmp	dx, [es:di+13h]
 	jne	fw_no
+.anywhere:
 	push	cs
 	pop	es
 	cmp	word [r_cx], 0
-	je	.zero
+	jne	.nz
+	jmp	.zero
+.nz:
 	mov	byte [sk_write], 1
 	call	seek_to
 	jc	fw_err
@@ -1202,16 +1331,61 @@ f_write:
 	adc	word [es:di+17h], 0
 	mov	cx, [es:di+15h]
 	mov	dx, [es:di+17h]
-	mov	[es:di+11h], cx		; the size grows with it
-	mov	[es:di+13h], dx
 	and	word [es:di+5], 0FFBFh	; written
+	cmp	dx, [es:di+13h]		; past the end: the size grows
+	jb	.nogrow
+	ja	.grow
+	cmp	cx, [es:di+11h]
+	jbe	.nogrow
+.grow:	mov	[es:di+11h], cx
+	mov	[es:di+13h], dx
 	mov	al, [es:di+0Bh]
 	push	cs
 	pop	es
 	call	fptr
 	mov	[bx+1], cx
 	mov	[bx+3], dx
-.zero:	ret
+.nogrow:
+	push	cs
+	pop	es
+	ret
+	; 0 bytes: the file ends here (PCT.GS, binary files)
+.zero:	cmp	byte [pctgs], 0
+	je	.zr
+	mov	es, [r_es]
+	mov	di, [r_di]
+	mov	al, [es:di+0Bh]
+	mov	cx, [es:di+15h]
+	mov	dx, [es:di+17h]
+	push	cs
+	pop	es
+	call	fptr
+	cmp	byte [bx+5], 0
+	jne	.zr
+	mov	[.zi], al
+	mov	byte [sk_write], 0
+	call	seek_to
+	jc	.ze
+	mov	byte [blk], 0D0h
+	mov	[blk+1], dl
+	mov	[blk+2], ch
+	mov	[blk+3], cl
+	call	aecall
+	or	al, al
+	jnz	.ze
+	mov	al, [.zi]
+	call	fptr
+	mov	[bx+1], cx
+	mov	[bx+3], dx
+	mov	es, [r_es]
+	mov	di, [r_di]
+	mov	[es:di+11h], cx
+	mov	[es:di+13h], dx
+	push	cs
+	pop	es
+.zr:	ret
+.ze:	jmp	fw_err
+.zi	db	0
 
 ; Write [r_cx] DOS text bytes from ES:SI to the open ProDOS text file:
 ; CR LF -> CR, a lone LF -> CR. AX = [r_cx] (all of them taken), CF on error.
@@ -1988,6 +2162,13 @@ install:
 	mov	al, [drive]
 	add	al, 'A'
 	mov	[msg_drv], al
+	; PCT.GS? (AEPC answers $F2 to this command)
+	mov	byte [blk], 0A0h
+	call	aecall
+	or	al, al
+	jnz	.nogs
+	mov	byte [pctgs], 1
+.nogs:
 	; hook INT 2Fh
 	mov	ax, 352Fh
 	int	21h
@@ -2013,7 +2194,10 @@ install:
 	cmp	byte [.quiet], 0
 	jne	.stay
 	mov	dx, notes
-	mov	ah, 9
+	cmp	byte [pctgs], 0
+	je	.nt
+	mov	dx, notes_gs
+.nt:	mov	ah, 9
 	int	21h
 .stay:
 	; free the environment, stay resident
@@ -2051,7 +2235,7 @@ die:
 	mov	ax, 4C01h
 	int	21h
 
-banner	db	'PRODRIVE 1.0 - a ProDOS directory as a DOS drive, for the PC Transporter', 13, 10
+banner	db	'PRODRIVE 1.1 - a ProDOS directory as a DOS drive, for the PC Transporter', 13, 10
 	db	'(C) 2026 Michele Di Paola - MIT License - github.com/Micheledipaola/pct-tools', 13, 10, '$'
 about	db	13, 10
 	db	'PRODRIVE gives MS-DOS a drive letter for a ProDOS directory on the Apple', 13, 10
@@ -2068,6 +2252,12 @@ notes	db	'Notes (limits of the PC Transporter',39,'s ProDOS driver):', 13, 10
 	db	' - Files are written only at their end: new files, COPY over a file and', 13, 10
 	db	'   adding at the end work; changing bytes inside a file does not.', 13, 10
 	db	' - Going back in a file, or using two files of the drive at once, is slow.', 13, 10
+	db	' - Long ProDOS names show as 8.3: APPLEWORKS.SYSTEM is APPLEWOR.SYS.', 13, 10
+	db	' - TXT files are converted (CR <-> CR LF); DIR shows their ProDOS size.', 13, 10
+	db	'PRODRIVE /Q hides these notes, PRODRIVE /? shows them with the help.', 13, 10, '$'
+notes_gs db	'Under PCT.GS: REN, MD, writing anywhere in a file and going back in it', 13, 10
+	db	'work too (TXT files are still read and written in order). Notes:', 13, 10
+	db	' - REN takes one file at a time (no wildcards).', 13, 10
 	db	' - Long ProDOS names show as 8.3: APPLEWORKS.SYSTEM is APPLEWOR.SYS.', 13, 10
 	db	' - TXT files are converted (CR <-> CR LF); DIR shows their ProDOS size.', 13, 10
 	db	'PRODRIVE /Q hides these notes, PRODRIVE /? shows them with the help.', 13, 10, '$'
