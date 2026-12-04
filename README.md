@@ -54,9 +54,19 @@ welcome.
 
     PRODRIVE /VOLUME/DIR E:
 
-**PCT.GS**: on the 32 MB boot volume (see [`gsos/disk/`](gsos/disk/)) copy
-your own `AEPCBIOS` into `/PCT.GS/SYSTEM/` and your `MSDOSVOL` into
-`/PCT.GS/`, then start the IIgs from it. Settings: Open Apple-Esc.
+**PCT.GS**
+
+1. Download `PCT.GS-0.5-32MB.zip` from the
+   [Releases](https://github.com/Micheledipaola/pct-tools/releases) and
+   write `PCT.GS.32MB.po` to a 32 MB volume (CFFA3000, BOOTi, an SD or SCSI
+   partition). It boots GS/OS 6.0.1 straight into PCT.GS.
+2. **AEPCBIOS** (the PC Transporter's BIOS, Applied Engineering's code, not
+   included): copy the file `AEPCBIOS` from the `AEPC` folder of your PC
+   Transporter disk to **`/PCT.GS/SYSTEM/AEPCBIOS`** (ProDOS type `$06`
+   BIN, 8 KB). Without it PCT.GS stops at start-up and says where it looks.
+3. Copy your `MSDOSVOL` (the PC's hard disk made by AEPC) to `/PCT.GS/`,
+   or write its path on the `DISK` line of `/PCT.GS/SYSTEM/PCT.CONFIG`.
+4. Start the IIgs from the volume. Settings: Open Apple-Esc.
 
 **EMS under PCT.GS**: `EMS 1024` in `PCT.CONFIG` (or key 8 in the
 settings), then `DEVICE=C:\PCTEMS.SYS` in the PC's `CONFIG.SYS`.
