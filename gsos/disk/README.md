@@ -1,3 +1,5 @@
+**Ready to use:** [`PCT.GS-0.5-32MB.zip`](PCT.GS-0.5-32MB.zip) holds the 32 MB volume (PCT.GS 0.5, GS/OS 6.0.1) and its README.TXT. Copy your own `AEPCBIOS` to `/PCT.GS/SYSTEM/AEPCBIOS` before the first start.
+
 # PCT.GS boot volume
 
 `mkhd.sh` makes a 32 MB ProDOS volume, `PCT.GS`, that boots GS/OS straight

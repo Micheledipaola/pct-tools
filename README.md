@@ -56,9 +56,8 @@ welcome.
 
 **PCT.GS**
 
-1. Download `PCT.GS-0.5-32MB.zip` from the
-   [Releases](https://github.com/Micheledipaola/pct-tools/releases) and
-   write `PCT.GS.32MB.po` to a 32 MB volume (CFFA3000, BOOTi, an SD or SCSI
+1. Download [`gsos/disk/PCT.GS-0.5-32MB.zip`](gsos/disk/PCT.GS-0.5-32MB.zip)
+   (GitHub: the file, then *Download raw file*) and write `PCT.GS.32MB.po` to a 32 MB volume (CFFA3000, BOOTi, an SD or SCSI
    partition). It boots GS/OS 6.0.1 straight into PCT.GS.
 2. **AEPCBIOS** (the PC Transporter's BIOS, Applied Engineering's code, not
    included): copy the file `AEPCBIOS` from the `AEPC` folder of your PC
