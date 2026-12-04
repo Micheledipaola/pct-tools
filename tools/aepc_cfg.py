@@ -96,3 +96,112 @@ BLOCKS = {
     0x678A: 'MBOX_POLL: mailbox at ports 028-02A (block address, bit 7 of 028 =\n'
             'go). Command byte from the block, dispatched by MBOX_TAB (RTS trick).',
 }
+
+# ---- more names and notes (Dec 2026, from writing PCT.GS against this code) ----
+LABELS.update({
+    0x6E92: 'CARD_RESET', 0x6DF5: 'ALLOC_INT', 0x213C: 'MAINLOOP_2',
+    0x22A3: 'PANEL_HOTKEY', 0x4A11: 'PIC_SERVICE', 0x550C: 'FDC_IRQ6',
+    0x67B3: 'MBOX_DONE', 0x67E1: 'MBOX_BUFFER', 0x6A2B: 'MBOX_PATH',
+    0x6AA0: 'MBOX_MLI', 0x6AA7: 'MBOX_PTR_BLOCK', 0x6ABA: 'MBOX_PTR_PC',
+    0x6994: 'MBOX_RW_CHUNK', 0x6A46: 'MBOX_TO_PC', 0x6A62: 'MBOX_FROM_PC',
+    0x67EE: 'CMD_OPEN', 0x6829: 'CMD_CLOSE', 0x6841: 'CMD_ON_LINE',
+    0x687C: 'CMD_GET_PREFIX', 0x68A2: 'CMD_CREATE', 0x68D3: 'CMD_DESTROY',
+    0x68E2: 'CMD_GET_FILE_INFO', 0x6908: 'CMD_READ', 0x690B: 'CMD_WRITE',
+})
+BLOCKS.update({
+    0x2003: 'MEMORY MAP (AEPC.SYSTEM 2.04 as loaded at $2000)\n'
+            '  $1400-$1439  small routine copied from $A400\n'
+            '  $2000-$6C42  resident: IRQ, port handlers, services, main loop, panel\n'
+            '  $6C43-$A3FF  start-up code; from $6C43 the area is reused by the\n'
+            '               loaded drivers (AEPC.DRIVERS, relocated by the loader)\n'
+            'CARD REGISTERS ($Cn00 touched after CLRROM claims $C800 for the card)\n'
+            '  $C800-$CBFF  dual-ported RAM: one byte per PC port 000-3FF\n'
+            '  $CF00-$CF02  pointer into card RAM, $CF03 data (auto-increment),\n'
+            '               $CF04 data without increment\n'
+            '  $CF20-$CF27  ISM: the floppy controller for TransDrive / Apple 3.5\n'
+            '  $CF28-$CF2B  the card\'s 8254 (PIT), $CF2C-$CF2F 6845 index/data,\n'
+            '               CGA mode, CGA colour\n'
+            '  $CF30/$CF31  control: write clears / sets bits; $10 RESET, $20 HALT,\n'
+            '               $40 interrupt the V30 (vector at card RAM $BFFFE),\n'
+            '               $80 the card may interrupt the Apple, bits 0-1 speaker.\n'
+            '               Read $CF31: bit 7 the access was a read, bit 6 16-bit,\n'
+            '               bit 5 timer 2 output, bit 3 vertical sync\n'
+            '  $CF32        wait/ack: bit 7 a routed port access waits, bit 6 a\n'
+            '               keyboard byte is wanted, bit 5 the timer ticked;\n'
+            '               write $80 releases the V30, $20 acks the tick\n'
+            '  $CF34/$CF35  the port the V30 accessed\n'
+            'ROUTING TABLE in card RAM $BF400 + (port AND $3FE): low nibble for the\n'
+            'even port, high nibble for the odd one; 0 = dual-ported RAM only,\n'
+            'otherwise the V30 stops and the Apple is told.',
+    0x6C43: 'INIT: find the card (slots 7..1), reset it, clear the routing table,\n'
+            'load AEPC.CONFIG and the BIOS (AEPCBIOS at card $0A0000+$10000-len,\n'
+            'seen by the V30 at F000:xxxx), fill the BIOS configuration block\n'
+            '(F000:FF99-FFAE: hard disk geometry, floppy sizes in sectors at\n'
+            'FFA7-FFAE, low bytes then high bytes), load the drivers, install the\n'
+            'IRQ handler, then RUN.',
+    0x6E21: 'FIND_CARD: for slots 7 down to 1 touch $Cn00 and look for the card\'s\n'
+            'signature in $C800 space; the slot goes to $07F8 (MSLOT) and $2443.',
+    0x6E92: 'CARD_RESET: $CB to $CF30 (clear: reset, halt...), $E4 to $CF32, CGA\n'
+            'set to a known mode, the 6845 loaded from the table at $37AC.',
+    0x6DF5: 'ALLOC_INT: ProDOS ALLOC_INTERRUPT for IRQ (the card interrupts the\n'
+            'Apple when the V30 touches a routed port or the timer ticks).',
+    0x213C: 'MAINLOOP_2: keyboard and CGA retrace again, then back to MAINLOOP.',
+    0x22A3: 'PANEL_HOTKEY: Shift held while Caps Lock goes on and off twice opens\n'
+            'the Control Panel (the V30 is halted meanwhile).',
+    0x310E: 'Port 062 read (8255 port C): the configuration switches. Port 061\n'
+            'bit 3 (last value at $34BD) chooses the nibble: $6AE9 low (floppy\n'
+            'drives present, 8087, memory) or $6AEA high (video type, number of\n'
+            'floppy drives - 1); bit 5 is timer 2\'s output from $CF31.',
+    0x308D: 'Port 061 write (8255 port B): bits 0-1 (timer 2 gate, speaker data)\n'
+            'go to $CF31/$CF30; a change of the speaker bit clicks $C030.',
+    0x4A11: 'PIC_SERVICE: the emulated 8259 hands the highest pending, unmasked\n'
+            'IRQ to the V30: vector into card RAM $BFFFE, then $40 to $CF31.',
+    0x388D: 'CGA_RETRACE: toggles the 3DA status bits (bits 0 and 3) in the\n'
+            'dual-ported RAM ($CBDA EOR 9) so that programs waiting for the\n'
+            'retrace go on.',
+    0x670A: 'Port 030 (AE\'s INT 10h): $FF = set the mode in port 032; below $80 =\n'
+            '6845 registers X and X+1 from ports 032/033; otherwise registers\n'
+            '0C-0F from ports 032-035. PC writes to 6845 R0 and R2 are ignored:\n'
+            'the card keeps its own ($7E/$52 at 80 columns, $3E/$29 otherwise).',
+    0x50E4: 'FLOPPY: an NEC 765 emulation. 3F2 digital output register (motors,\n'
+            'drive select, reset), 3F4 main status, 3F5 data (command bytes in,\n'
+            'result bytes out). A complete command is queued ($4EF6) and run by\n'
+            'FDC_SERVICE from the main loop through the command table at $4F46\n'
+            '(JMP ($4EE1)); data moves with DMA channel 2; the end raises IRQ 6\n'
+            '(FDC_IRQ6).',
+    0x5522: 'FDC_SERVICE: runs the queued 765 command on the configured drive: an\n'
+            'Apple drive (a ProDOS file or disk) or the card\'s own controller.\n'
+            'The code from $52E3 to $632E drives the ISM ($CF20-$CF27), a SWIM in\n'
+            'ISM mode that reads and writes real MFM PC disks: 360K on a 5.25"\n'
+            'TransDrive, 720K on a 3.5" TransDrive or an Apple 3.5 Drive plugged\n'
+            'into the card\'s DB19.',
+    0x550C: 'FDC_IRQ6: PC IRQ 6 at the end of a floppy command.',
+    0x67B3: 'MBOX_DONE: X = status -> byte 0 of the command block, then port 028\n'
+            'is cleared: the PC program goes on.',
+    0x67E1: 'MBOX_BUFFER: A = pages wanted -> a buffer (Y/X), for file I/O.',
+    0x6A2B: 'MBOX_PATH: the zero-ended path from the block -> a ProDOS string at\n'
+            '$489A, and its address into the MLI parameters.',
+    0x6AA0: 'MBOX_MLI: JSR MLI; the call number byte is patched with the\n'
+            'mailbox command, which is the ProDOS MLI call number itself.',
+    0x6AA7: 'MBOX_PTR_BLOCK: card pointer := the command block\'s address.',
+    0x6ABA: 'MBOX_PTR_PC: card pointer := the PC address of a READ/WRITE ($6AD9).',
+    0x6994: 'MBOX_RW_CHUNK: one READ/WRITE piece, no bigger than the buffer.',
+    0x6A46: 'MBOX_TO_PC: buffer -> PC memory (READ).',
+    0x6A62: 'MBOX_FROM_PC: PC memory -> buffer (WRITE).',
+    0x67EE: 'CMD_OPEN ($C8): block = C8, path. One file at a time: the ref number\n'
+            'is kept at $6ACD. A directory opened this way is read as raw ProDOS\n'
+            'directory blocks (PRODRIVE reads them).',
+    0x6829: 'CMD_CLOSE ($CC): closes the ref at $6ACD.',
+    0x6841: 'CMD_ON_LINE ($C5): 256 bytes of ON_LINE records from byte 1.',
+    0x687C: 'CMD_GET_PREFIX ($C7): the prefix as a zero-ended string from byte 1.',
+    0x68A2: 'CMD_CREATE ($C0): block = C0, file type, date (2), time (2), path;\n'
+            'access $C3, storage type 1, aux type 0.',
+    0x68D3: 'CMD_DESTROY ($C1) and CMD_SET_PREFIX ($C6): block = command, path.',
+    0x68E2: 'CMD_GET_FILE_INFO ($C4): bytes 1-5 back: file type, aux type (2),\n'
+            'blocks used (2). On a volume: aux = total blocks, so PRODRIVE gets\n'
+            'the free space.',
+    0x6908: 'CMD_READ ($CA) / CMD_WRITE ($CB): block = command, count (3 bytes,\n'
+            'high first), PC address (3, high first); bytes moved back in 7-9.\n'
+            'Done in pieces of the buffer\'s size; a short piece ends it (EOF).',
+    0x204E: 'CMD_QUIT ($AE, PCTQUIT): leave AEPC for ProDOS.',
+})
