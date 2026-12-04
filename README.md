@@ -3,25 +3,63 @@
 By **Michele Di Paola** — MIT License.
 
 Tools for the **Applied Engineering PC Transporter**, the 8086/V30 card for
-the Apple II and Apple IIGS. They run under MS-DOS on the card and work
-through its own 6502 driver (`AEPC.SYSTEM`), so they are meant for real
-hardware. They were developed and tested in the
+the Apple II and Apple IIGS. The main one is **PCT.GS**, a native GS/OS
+program that replaces AE's own `AEPC.SYSTEM` on the IIgs. The DOS tools run
+under MS-DOS on the card, with PCT.GS or with `AEPC.SYSTEM`. They are meant
+for real hardware and were developed and tested in the
 [EmuBuddy](https://github.com/Micheledipaola/EmuBuddy) emulator.
 
 | Tool | What it does |
 |---|---|
-| [`prodrive/`](prodrive/) | **PRODRIVE.COM**: a ProDOS directory as a DOS drive (`DIR`, `COPY`, `TYPE`, `DEL`...), with ProDOS text files read and written as DOS text |
-| [`gsos/`](gsos/), [`docs/GSOS_PORT.md`](docs/GSOS_PORT.md) | **PCT.GS** (in progress): a native GS/OS host to replace `AEPC.SYSTEM`. It boots MS-DOS from `MSDOSVOL` through GS/OS and runs it on the IIgs's own screen, keyboard and mouse (Windows 3.0 runs), with the IIgs clock, card interrupts through GS/OS, PRODRIVE folders on any GS/OS volume, floppy images for A: and B:, the network through Ether, a printer (file or printer port), COM1 on an IIgs serial port, EMS in the IIgs's memory, and a settings panel. [`gsos/disk/`](gsos/disk/) builds a 32 MB boot volume |
+| [`prodrive/`](prodrive/) | **PRODRIVE.COM**: a ProDOS directory as a DOS drive (`DIR`, `COPY`, `TYPE`, `DEL`...), with ProDOS text files read and written as DOS text. Under PCT.GS also `REN`, `MD`, `RD` and writing anywhere in a file |
+| [`gsos/`](gsos/), [`docs/GSOS_PORT.md`](docs/GSOS_PORT.md) | **PCT.GS** (version 0.5, in progress): runs MS-DOS on the PC Transporter under GS/OS in place of `AEPC.SYSTEM`. See [PCT.GS](#pctgs) below. [`gsos/disk/`](gsos/disk/) builds a 32 MB boot volume |
 | [`docs/AEPC_PROTOCOL.md`](docs/AEPC_PROTOCOL.md) | What `AEPC.SYSTEM` does for the V30: start-up, IRQ, every PC port, hard disk, clock, floppy, mailbox |
 | [`tools/dis816.py`](tools/) | 6502/65816 flow-tracing disassembler (Merlin 32 output); with `aepc_cfg.py` it rebuilds a byte-identical source of your own `AEPC.SYSTEM` |
-| [`ems/`](ems/) | **PCTEMS.SYS**: expanded memory (LIM EMS 4.0) for the PC in the IIgs's RAM, under PCT.GS (`EMS n` in `PCT.CONFIG`) |
+| [`ems/`](ems/) | **PCTEMS.SYS**: expanded memory (LIM EMS 4.0, up to 8 MB) for the PC in the IIgs's RAM, under PCT.GS (`EMS n` in `PCT.CONFIG`) |
 | [`net/`](net/) | **ETHER** + **PCTPKT.COM**: networking. ETHER is an AE device driver that exposes the registers of another slot as PC I/O ports. PCTPKT is a packet driver for an Uthernet II (W5100) or a CoGS card. mTCP, WATTCP and other packet driver programs run on top |
+
+## PCT.GS
+
+PCT.GS starts the card's V30 with AE's BIOS (your own `AEPCBIOS`, not
+included) and serves everything the PC asks for through GS/OS:
+
+- **Hard disk**: `MSDOSVOL` (AE's format) on any GS/OS volume. Writes are
+  flushed a second later, so nothing is lost if the IIgs is turned off.
+- **Floppy drives A: and B:** on image files (360K to 1.44M), swapped while
+  the PC runs; `FORMAT` makes 360K and 720K images.
+- **Screen** on the IIgs's own Super Hi-Res, no Color Switch needed: every
+  CGA mode, text in the CGA's 16 colours (a palette per text row),
+  blinking, and the 16 composite colours of games written for composite
+  monitors.
+- **Keyboard and mouse** (a Mouse Systems mouse on COM2), the IIgs clock
+  for DOS, card interrupts through GS/OS.
+- **Shared folders**: PRODRIVE on any GS/OS volume, including names that
+  are not valid in ProDOS.
+- **Network**: Ether + PCTPKT with an Uthernet II or a CoGS card.
+- **Printer** (to a file or the printer port) and **COM1** on an IIgs
+  serial port.
+- **EMS**: up to 8 MB of expanded memory in the IIgs's RAM with
+  `PCTEMS.SYS`.
+- **Settings panel** (Open Apple-Esc): disk, floppies, network, speaker,
+  printer, COM1, EMS, composite colours; save, restart the PC, quit.
+
+Not yet: physical floppy drives, sound beyond the speaker's clicks, a
+window on the Finder's desktop. The roadmap is in
+[`docs/GSOS_PORT.md`](docs/GSOS_PORT.md). Real hardware reports are
+welcome.
 
 ## Quick start
 
 **Shared ProDOS folder**
 
     PRODRIVE /VOLUME/DIR E:
+
+**PCT.GS**: on the 32 MB boot volume (see [`gsos/disk/`](gsos/disk/)) copy
+your own `AEPCBIOS` into `/PCT.GS/SYSTEM/` and your `MSDOSVOL` into
+`/PCT.GS/`, then start the IIgs from it. Settings: Open Apple-Esc.
+
+**EMS under PCT.GS**: `EMS 1024` in `PCT.CONFIG` (or key 8 in the
+settings), then `DEVICE=C:\PCTEMS.SYS` in the PC's `CONFIG.SYS`.
 
 **Network under PCT.GS**: put `ETHER 4` (the network card's slot) in
 `PCT.CONFIG` next to PCT.GS, then run `PCTPKT` and mTCP in DOS.
