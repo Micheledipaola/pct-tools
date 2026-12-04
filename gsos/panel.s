@@ -308,6 +308,7 @@ pnedit   lda pn_key
          dec
          tax                    ; 0 A:, 1 B:
          jsr fdopen
+         jsr fdtable
          lda #m_pnfl
          sta pn_msg
          stz pn_edit
@@ -847,7 +848,7 @@ m_pn4    asc '4   Printer, LPT1 (PRINTER)',00
 m_pn5    asc '5   Serial port, COM1 (COM1)',00
 m_pn6    asc '6   Floppy A: image (FLOPPYA)',00
 m_pn7    asc '7   Floppy B: image (FLOPPYB)',00
-m_pnfl   asc 'Floppy image changed (empty: no disk).',00
+m_pnfl   asc 'Floppy changed. Another size (360K/720K): restart the PC (R).',00
 m_pnfile asc 'file ',00
 m_pnpp   asc 'printer port',00
 m_pnmp   asc 'modem port',00

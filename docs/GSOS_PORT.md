@@ -46,6 +46,14 @@ CGA, as AEPC does. The settings panel swaps the images while the PC runs
 1.44M images, `FORMAT` of a 360K image (the BIOS sees 360K drives), a disk
 swapped from the panel, the files then read with mtools.
 
+Drive types: AE's BIOS answers INT 13h function 08h from a table in its
+own RAM (F000:FFA7-FFAE: each drive's size in sectors, low bytes then high
+bytes) that the host fills: more than 720 sectors is a 720K drive (type 3),
+else 360K. PCT.GS fills it from the images (a drive with no image counts
+as 720K), so DOS's FORMAT makes 720K or 360K as the image is. DOS reads the
+types when it starts: after changing an image to another size, restart the
+PC (R in the panel). Tested: `FORMAT B:` of a blank 720K image.
+
 ![The settings panel](pctgs-panel.png)
 
 **Printer (LPT1, 3BC-3BE)**: a byte goes out on the strobe. It goes to a
@@ -288,6 +296,7 @@ checksums and a lower rate. This must be measured on real hardware early
 | 7.1 | Settings panel (Open Apple-Esc, AE's hotkey too), About page, credits | **done** |
 | 7.2 | Printer and serial: LPT1 to a file or the printer port, COM1 on an SCC port; a 32 MB boot volume (`gsos/disk`) | **done** |
 | 7.3 | Floppy drives A: and B: on image files, swapped from the panel (Apple drives and AE's TransDrive: not planned, they need AE's own disk format or the card's ISM) | **done** |
+| 7.3b | Floppy drive types from the images (360K / 720K), so FORMAT makes 720K | **done** |
 | 7.4 | Shared folders without PRODRIVE's limits: new mailbox commands for long names, `SET_MARK`, rename | |
 | 7.5 | EMS in IIgs memory | |
 | 7.6 | Second-level video: coloured 80-column text, palettes, CGA composite 16 colours | |
@@ -296,6 +305,8 @@ checksums and a lower rate. This must be measured on real hardware early
 | 7.9 | PC speaker on the Ensoniq: a real tone for PIT channel 2 | |
 | 7.10 | The PC in a desktop window (NDA), next to the Finder | |
 | 7.11 | HFS test of the shared folders (with HFS.FST) | |
+| 7.12 | Physical floppy drives on the card's own MFM controller (a SWIM in ISM mode, `$CF20-$CF27`; AEPC drives it at `$52E3-$632E`): TransDrive 5.25" (360K), TransDrive 3.5" and the Apple 3.5 Drive (720K), plugged into the card's DB19. First an ISM with a drive in EmuBuddy (MAME's swim1 as the reference), then tests on real hardware | |
+| 7.13 | A 1.44M floppy type for images: AE's BIOS knows 360K and 720K only; PCT.GS would patch it in card RAM after loading it (AEPCBIOS itself is not changed or shipped). Not for physical drives: the card's controller is double density only | |
 
 Every phase is tested headless in EmuBuddy (its card emulation runs any host
 software). Real hardware is checked at the end of phases 1, 3 and 4.

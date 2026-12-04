@@ -687,6 +687,14 @@ fdopen   stx fd_x
          sta fd_geo+2,y
          lda fdsizes+6,x
          sta fd_geo+4,y
+         lda fdsizes,x          ; sectors = (size / 256) / 2
+         lsr
+         pha
+         lda fd_x
+         asl
+         tay
+         pla
+         sta fd_secs,y
          ldx fd_x
          sep #$20
          lda fdo_ref
@@ -718,7 +726,54 @@ fdclose  ldx fd_x
 fdinit   ldx #0
          jsr fdopen
          ldx #1
-         jmp fdopen
+         jsr fdopen
+         jmp fdtable
+
+* The BIOS's floppy table (F000:FFA7-FFAE, card $0AFFA7): each drive's
+* size in sectors, low bytes then high bytes. INT 13h function 08h makes a
+* drive of more than 720 sectors a 720K drive (type 3), else 360K, and
+* DOS formats to that. A drive without an image counts as 720K. DOS reads
+* it when it starts, so a new format needs a restart of the PC.
+fdtable  ldx #0
+:l       txa
+         asl
+         tay
+         lda #1440
+         pha
+         lda fd_on,x
+         and #$00FF
+         beq :e
+         pla
+         lda fd_secs,y
+         pha
+:e       pla
+         sep #$20
+         sta geoblk+14,x
+         xba
+         sta geoblk+18,x
+         rep #$20
+         inx
+         cpx #2
+         bcc :l
+         php
+         sei
+         jsr claim
+         sep #$30
+         lda #$A7
+         stal PTR0
+         lda #$FF
+         stal PTR1
+         lda #$0A
+         stal PTR2
+         ldx #0
+:w       lda geoblk+14,x
+         stal PDATA
+         inx
+         cpx #8
+         bcc :w
+         rep #$30
+         plp
+         rts
 
 * size / 256, cylinders, heads, sectors per track
 fdsizes  dw 640,40,1,8          ; 160K
@@ -749,7 +804,8 @@ fd_cyl   ds 4
 fd_on    ds 4                   ; an image in the drive
 fd_ro    ds 4                   ; read only
 fd_ref   ds 4
-fd_geo   ds 16                  ; per drive: cylinders, heads, sectors
+fd_geo   ds 16
+fd_secs  ds 8                   ; per drive: sectors on the image                  ; per drive: cylinders, heads, sectors
 fd_x     dw 0
 fd_c     dw 0
 fd_h     dw 0
