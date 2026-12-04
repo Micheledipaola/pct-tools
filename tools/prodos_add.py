@@ -30,10 +30,17 @@ nb=max(1,(len(data)+511)//512)
 blocks=[alloc() for _ in range(nb)]
 for i,b in enumerate(blocks): img[b*512:b*512+512]=data[i*512:(i+1)*512].ljust(512,b'\0')
 if nb==1: st,k,used=1,blocks[0],1
-else:
+elif nb<=256:
     ib=alloc()
     for i,b in enumerate(blocks): img[ib*512+i]=b&255; img[ib*512+256+i]=b>>8
     st,k,used=2,ib,nb+1
+else:                       # tree: a master index of index blocks
+    mb=alloc(); used=nb+1
+    for j in range(0,nb,256):
+        ib=alloc(); used+=1
+        img[mb*512+j//256]=ib&255; img[mb*512+256+j//256]=ib>>8
+        for i,b in enumerate(blocks[j:j+256]): img[ib*512+i]=b&255; img[ib*512+256+i]=b>>8
+    st,k=3,mb
 for b,off in entries(key):
     if img[off]>>4==0:
         ent=bytearray(39); ent[0]=st<<4|len(name); ent[1:1+len(name)]=name.encode()

@@ -29,6 +29,24 @@ when PCT.GS is `START`), one per line, `#` for comments:
     SPEAKER OFF                  # no clicks from the PC speaker
     PRINTER /PCT.GS/LPT1.TXT     # LPT1 to a file; PORT1 9600 = printer port; OFF
     COM1 PORT2                   # COM1 on the modem port; PORT1; OFF
+    FLOPPYA /PCT.GS/DOS.IMG      # floppy images for A: and B: (empty: none)
+    FLOPPYB
+
+**Floppy drives (3F2-3F7)**: an NEC 765 emulation on image files (160K,
+180K, 320K, 360K, 720K, 1.2M, 1.44M; the size gives the format). Seek,
+recalibrate, sense and read ID are answered in the port trap; read, write
+and format run in the main loop with GS/OS, data through DMA channel 2,
+IRQ 6 at the end. As on the real 765 a transfer stops at the DMA count
+(the XT BIOS often leaves EOT at 9 on 18-sector disks), and a read in DMA
+verify mode moves nothing (FORMAT verifies each track). After a reset the
+XT BIOS reads one sense interrupt, so the reset statuses are dropped at the
+next command. The 8255 switches (port 062) give two floppy drives and a
+CGA, as AEPC does. The settings panel swaps the images while the PC runs
+(keys 6 and 7). Tested in EmuBuddy: `DIR`, `TYPE`, `COPY` on 720K and
+1.44M images, `FORMAT` of a 360K image (the BIOS sees 360K drives), a disk
+swapped from the panel, the files then read with mtools.
+
+![The settings panel](pctgs-panel.png)
 
 **Printer (LPT1, 3BC-3BE)**: a byte goes out on the strobe. It goes to a
 file on any GS/OS volume (CR LF becomes CR, as IIgs text; the file is
@@ -269,7 +287,7 @@ checksums and a lower rate. This must be measured on real hardware early
 |---|---|---|
 | 7.1 | Settings panel (Open Apple-Esc, AE's hotkey too), About page, credits | **done** |
 | 7.2 | Printer and serial: LPT1 to a file or the printer port, COM1 on an SCC port; a 32 MB boot volume (`gsos/disk`) | **done** |
-| 7.3 | Floppy drives: 3.5" and 5.25" disks for the PC's A: and B: | |
+| 7.3 | Floppy drives A: and B: on image files, swapped from the panel (Apple drives and AE's TransDrive: not planned, they need AE's own disk format or the card's ISM) | **done** |
 | 7.4 | Shared folders without PRODRIVE's limits: new mailbox commands for long names, `SET_MARK`, rename | |
 | 7.5 | EMS in IIgs memory | |
 | 7.6 | Second-level video: coloured 80-column text, palettes, CGA composite 16 colours | |

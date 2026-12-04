@@ -97,17 +97,26 @@ pndo     stz pn_close
 :up      cmp #$1B
          beq :close
          cmp #'1'
-         beq :disk
+         bne *+5
+         jmp :disk
          cmp #'2'
-         beq :eth
+         bne *+5
+         jmp :eth
          cmp #'3'
          bne *+5
          jmp :spk
          cmp #'4'
-         beq :prn
+         bne *+5
+         jmp :prn
          cmp #'5'
          bne *+5
          jmp :com
+         cmp #'6'
+         bne *+5
+         jmp :fla
+         cmp #'7'
+         bne *+5
+         jmp :flb
          cmp #'S'
          bne *+5
          jmp :save
@@ -126,7 +135,28 @@ pndo     stz pn_close
          rts
 :ab      inc pn_about
          rts
-:disk    ldx #0                 ; edit a copy of the path
+:fla     ldy #0                 ; a floppy's path to edit
+         lda #2
+         bra :fl
+:flb     ldy #fdpb-fdpa
+         lda #4
+:fl      sta pn_tgt
+         lda fdpa,y
+         sta pn_len
+         ldx #0
+         sep #$20
+:flc     cpx pn_len
+         bcs :fld
+         lda fdpa+2,y
+         sta pn_line,x
+         inx
+         iny
+         bra :flc
+:fld     rep #$20
+         inc pn_edit
+         rts
+:disk    stz pn_tgt
+         ldx #0                 ; edit a copy of the path
          sep #$20
 :dc      cpx hdname
          bcs :dd
@@ -235,7 +265,10 @@ pnedit   lda pn_key
          beq :r
          dec pn_len
          rts
-:ok      lda pn_len
+:ok      lda pn_tgt
+         beq :okd
+         jmp :okf
+:okd     lda pn_len
          beq :off
          ldx #0
          sep #$20
@@ -250,6 +283,34 @@ pnedit   lda pn_key
          lda #m_pnext
          sta pn_msg
 :off     stz pn_edit
+         rts
+:okf     ldy #0                 ; a floppy: the new image goes in now
+         cmp #2
+         beq :f1
+         ldy #fdpb-fdpa
+:f1      tya
+         sta pn_row             ; (the string's offset)
+         ldx #0
+         sep #$20
+:f2      cpx pn_len
+         bcs :f3
+         lda pn_line,x
+         sta fdpa+2,y
+         iny
+         inx
+         bra :f2
+:f3      rep #$20
+         ldy pn_row
+         lda pn_len
+         sta fdpa,y
+         lda pn_tgt
+         lsr
+         dec
+         tax                    ; 0 A:, 1 B:
+         jsr fdopen
+         lda #m_pnfl
+         sta pn_msg
+         stz pn_edit
          rts
 
 * ---- the panel's text ----
@@ -300,38 +361,69 @@ pnbuild  ldy #0                 ; clear: grey spaces
          ldx #m_pn5
          ldy #9*PNROWB+4
          jsr pnstr
-         ldx #m_pnS
+         ldx #m_pn6
+         ldy #10*PNROWB+4
+         jsr pnstr
+         ldx #m_pn7
          ldy #11*PNROWB+4
          jsr pnstr
-         ldx #m_pnR
-         ldy #12*PNROWB+4
-         jsr pnstr
-         ldx #m_pnA
+         ldx #m_pnS
          ldy #13*PNROWB+4
          jsr pnstr
-         ldx #m_pnQ
+         ldx #m_pnR
          ldy #14*PNROWB+4
          jsr pnstr
-         ldx #m_pnE
+         ldx #m_pnA
          ldy #15*PNROWB+4
+         jsr pnstr
+         ldx #m_pnQ
+         ldy #16*PNROWB+4
+         jsr pnstr
+         ldx #m_pnE
+         ldy #17*PNROWB+4
          jsr pnstr
          lda #$0F                ; the values, bright
          sta pn_attr
-         lda pn_edit            ; 1: the disk path (or the line being edited)
-         bne :edl
-         ldx #hdn_s
+         ldx #hdn_s             ; 1: the disk path
          lda hdname
          ldy #5*PNROWB+80
          jsr pnstrn
-         bra :v2
-:edl     ldx #pn_line
+         ldx #fdpa+2            ; 6, 7: the floppy images
+         lda fdpa
+         cmp #38
+         bcc :fa
+         lda #38
+:fa      ldy #10*PNROWB+80
+         jsr pnstrn
+         ldx #fdpb+2
+         lda fdpb
+         cmp #38
+         bcc :fb
+         lda #38
+:fb      ldy #11*PNROWB+80
+         jsr pnstrn
+         lda pn_edit            ; the line being edited, over its value
+         bne :edl
+         jmp :v2
+:edl     ldx pn_tgt
+         lda pnrows,x
+         sta pn_row
+         tay                    ; clear the value's place first
+         lda #$0720
+         ldx #40
+:clv     sta [8],y
+         iny
+         iny
+         dex
+         bne :clv
+         ldx #pn_line
          lda pn_len
-         ldy #5*PNROWB+80
+         ldy pn_row
          jsr pnstrn
          lda pn_len             ; the cursor: an inverse space
          asl
          clc
-         adc #5*PNROWB+80
+         adc pn_row
          tay
          lda #$7020
          sta [8],y
@@ -590,6 +682,34 @@ cfgsave  ldx #0                 ; the text, in the 32 KB buffer after the
          jsr cfdec
 :k8      lda #13
          jsr cfput
+         ldx #kw_fa             ; FLOPPYA, FLOPPYB
+         jsr cfputs
+         lda #' '
+         jsr cfput
+         ldx #0
+:fa      cpx fdpa
+         bcs :fad
+         lda fdpa+2,x
+         and #$00FF
+         jsr cfput
+         inx
+         bra :fa
+:fad     lda #13
+         jsr cfput
+         ldx #kw_fb
+         jsr cfputs
+         lda #' '
+         jsr cfput
+         ldx #0
+:fb      cpx fdpb
+         bcs :fbd
+         lda fdpb+2,x
+         and #$00FF
+         jsr cfput
+         inx
+         bra :fb
+:fbd     lda #13
+         jsr cfput
          ldx #kw_com            ; COM1
          jsr cfputs
          lda #' '
@@ -694,6 +814,9 @@ pn_attr  dw 0
 pn_n     dw 0
 pn_len   dw 0
 pn_line  ds 100
+pn_tgt   dw 0                   ; 0 the hard disk, 2 A:, 4 B:
+pn_row   dw 0
+pnrows   dw 5*PNROWB+80,10*PNROWB+80,11*PNROWB+80
 cf_eth   dw 0
 spk_off  dw 0
 cfdp     dw 1
@@ -714,7 +837,7 @@ cfw_req  adrl 0
 cfg_head asc '# PCT.CONFIG - written by PCT.GS (Open Apple-Esc in PCT.GS changes it)',0D,00
 kw_spk   asc 'SPEAKER ',00
 m_off    asc 'OFF',00
-m_pntitle asc 'PCT.GS 0.3 - Settings',00
+m_pntitle asc 'PCT.GS 0.4 - Settings',00
 m_pnname asc 'PCT.GS - the PC Transporter under GS/OS',00
 m_pncopy asc '(C) 2026 Michele Di Paola - MIT License - github.com/Micheledipaola/pct-tools',00
 m_pn1    asc '1   Hard disk image (DISK)',00
@@ -722,6 +845,9 @@ m_pn2    asc '2   Network card for Ether (ETHER)',00
 m_pn3    asc '3   PC speaker',00
 m_pn4    asc '4   Printer, LPT1 (PRINTER)',00
 m_pn5    asc '5   Serial port, COM1 (COM1)',00
+m_pn6    asc '6   Floppy A: image (FLOPPYA)',00
+m_pn7    asc '7   Floppy B: image (FLOPPYB)',00
+m_pnfl   asc 'Floppy image changed (empty: no disk).',00
 m_pnfile asc 'file ',00
 m_pnpp   asc 'printer port',00
 m_pnmp   asc 'modem port',00
@@ -738,7 +864,7 @@ m_pnslot asc 'slot ',00
 m_pnext  asc 'Save, then start PCT.GS again: disk and network change then.',00
 m_pnsaved asc 'Saved in PCT.CONFIG. The disk and the network change at the next start.',00
 m_pnserr asc 'PCT.CONFIG could not be written. GS/OS error $',00
-m_ab1    asc 'PCT.GS 0.3 - the PC Transporter under GS/OS',00
+m_ab1    asc 'PCT.GS 0.4 - the PC Transporter under GS/OS',00
 m_ab2    asc '(C) 2026 Michele Di Paola',00
 m_ab3    asc 'MIT License - github.com/Micheledipaola/pct-tools',00
 m_ab4    asc 'Runs MS-DOS on the Applied Engineering PC Transporter in place of',00

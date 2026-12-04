@@ -132,7 +132,17 @@ cfparse  sep #$20
          ldx #kw_prn-kwtab
          jsr cfkw
          bcs :prn
-         ldx #kw_com-kwtab
+         ldx #kw_fa-kwtab
+         jsr cfkw
+         bcc :nfa
+         ldx #0
+         jmp :fl
+:nfa     ldx #kw_fb-kwtab
+         jsr cfkw
+         bcc :nfb
+         ldx #fdpb-fdpa
+         jmp :fl
+:nfb     ldx #kw_com-kwtab
          jsr cfkw
          bcc :sk0
          jmp :com
@@ -182,6 +192,35 @@ cfparse  sep #$20
          bne :pk
          jmp :skip
 :pk      stx lp_path
+         jmp :skip
+:fl      stx cf_t               ; FLOPPYA / FLOPPYB path -> fdpa / fdpb
+         jsr cfsp
+         ldx cf_t
+:flc     cpy cf_len
+         bcs :fld
+         lda [4],y
+         cmp #13
+         beq :fld
+         cmp #10
+         beq :fld
+         sta fdpa+2,x
+         inx
+         iny
+         bra :flc
+:fld     cpx cf_t               ; no trailing spaces
+         beq :flz
+         lda fdpa+1,x
+         cmp #' '
+         bne :flz
+         dex
+         bra :fld
+:flz     rep #$20
+         txa
+         sec
+         sbc cf_t
+         ldx cf_t
+         sta fdpa,x
+         sep #$20
          jmp :skip
 :com     jsr cfsp               ; COM1 OFF / PORT2 / PORT1
          ldx #kw_off-kwtab
@@ -338,6 +377,8 @@ kw_disk  asc 'DISK',00
 kw_spk2  asc 'SPEAKER',00
 kw_prn   asc 'PRINTER',00
 kw_com   asc 'COM1',00
+kw_fa    asc 'FLOPPYA',00
+kw_fb    asc 'FLOPPYB',00
 kw_off   asc 'OFF',00
 kw_port1 asc 'PORT1',00
 kw_port2 asc 'PORT2',00

@@ -100,6 +100,7 @@ start    phk
 
 * -- settings, shared folders, network --
          jsr cfgread
+         jsr fdinit
          lda eth_slot
          beq :noeth
          ldx #m_eth
@@ -159,6 +160,7 @@ mainloop jsr service
          beq :key
          jsr hddo
 :key     jsr sersvc
+         jsr fdcsvc
          jsr mbpoll
          lda mb_quit
          bne :quit
@@ -179,6 +181,12 @@ mainloop jsr service
          plp
          brl mainloop
 :quit    jsr mbshut
+         ldx #0
+         stx fd_x
+         jsr fdclose
+         ldx #1
+         stx fd_x
+         jsr fdclose
          jsr lpclose
          jsr irqoff
          jsr v30halt
@@ -487,7 +495,15 @@ ethtab   dw $0300               ; Ether: 300-30F, 316 (only with a slot)
          dfb $FF
          dw $0316
          dfb $0F
-routetab dw $03BC               ; LPT1: data, status, control
+routetab dw $03F2               ; floppy: DOR, MSR/data, DIR/CCR
+         dfb $FF
+         dw $03F4
+         dfb $FF
+         dw $03F6
+         dfb $FF
+         dw $0062               ; 8255 switches
+         dfb $0F
+         dw $03BC               ; LPT1: data, status, control
          dfb $FF
          dw $03BE
          dfb $FF
@@ -629,7 +645,10 @@ portwr   lda acc_port+1
          cmp #$F8
          bcc :nc1
          jmp c1wr
-:nc1     cmp #$BC
+:nc1     cmp #$F2
+         bcc :nfw
+         jmp fdcwr
+:nfw     cmp #$BC
          bcc :nlw
          cmp #$C0
          bcc :lpt
@@ -725,7 +744,10 @@ portrd   lda acc_port+1
          cmp #$F8
          bcc :nc1
          jmp c1rd
-:nc1     cmp #$BC
+:nc1     cmp #$F2
+         bcc :nfr
+         jmp fdcrd
+:nfr     cmp #$BC
          bcc :nlp
          cmp #$C0
          bcs :nlp
@@ -752,7 +774,10 @@ portrd   lda acc_port+1
          cmp #$43
          bcc :pit
          beq :ff
-:n40     cmp #$61
+:n40     cmp #$62
+         bne :n62
+         jmp sw62
+:n62     cmp #$61
          beq :spk
          cmp #$80
          bcc :ff
@@ -1807,6 +1832,7 @@ kq       ds 64
  put ether.s
  put panel.s
  put serial.s
+ put fdc.s
 
 
 * ---------------- the PC's screen on Super Hi-Res ----------------
@@ -2849,7 +2875,7 @@ readtx   adrl 0
 closep   dw 1
 closeref dw 0
 
-m_title asc 'PCT.GS 0.3 - PC Transporter for GS/OS'
+m_title asc 'PCT.GS 0.4 - PC Transporter for GS/OS'
  dfb 13
  asc '(C) 2026 Michele Di Paola - MIT License'
  dfb $00
