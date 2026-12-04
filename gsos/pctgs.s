@@ -1900,6 +1900,7 @@ screenupd pha
          bcs :gfx
          lda tbytes
          jsr scrread
+         jsr blinkchk
          jsr cursor
          jsr drawtext
          jmp curdraw
@@ -1948,16 +1949,30 @@ shrinit  sep #$20
          rts
 
 * mode from the PC's last write to 3D8: 0 text 80, 1 text 40, 2 graphics
-* 320, 3 graphics 640. A new mode: palette, SCBs, clear, draw everything.
+* 320, 3 graphics 640, 4 and 5: 640 and 320 shown in composite colours. A new mode: palette, SCBs, clear, draw everything.
 scrmode  lda cga_pcmode
          and #$0002
          beq :text
          lda cga_pcmode
          and #$0010
          beq :g320
-         lda #3
+         lda comp_on            ; 640 x 200: composite colours if asked, or
+         beq :m3                ; (auto) with the colour burst on
+         cmp #2
+         beq :c4
+         lda cga_pcmode
+         and #$0004
+         bne :m3
+:c4      lda #4
          bra :m
-:g320    lda #2
+:m3      lda #3
+         bra :m
+:g320    lda comp_on            ; 320 x 200: composite only if asked
+         cmp #2
+         bne :m2
+         lda #5
+         bra :m
+:m2      lda #2
          bra :m
 :text    lda cga_pcmode
          and #$0001
@@ -1983,11 +1998,13 @@ modeset  ldx #0                 ; clear the screen
          inx
          cpx #32000
          bne :clr
-         lda #$8080             ; 640 mode for everything but 320 x 200
-         ldx smode
+         lda #$8080             ; 640 mode, but 320 for 320 x 200 and for
+         ldx smode              ; the composite colours
          cpx #2
-         bne :s
-         lda #$0000
+         beq :s3
+         cpx #4
+         bcc :s
+:s3      lda #$0000
 :s       ldx #0
 :scb     stal SCB,x
          inx
@@ -1997,13 +2014,7 @@ modeset  ldx #0                 ; clear the screen
          lda smode
          cmp #2
          bcs :gfx
-         ldx #0                 ; text: grey and white
-:pal     lda pal640,x
-         stal PAL,x
-         inx
-         inx
-         cpx #32
-         bne :pal
+         jsr textinit           ; text: palettes row by row
          lda #4000              ; text sizes
          ldx #2
          ldy smode
@@ -2029,7 +2040,18 @@ modeset  ldx #0                 ; clear the screen
 * graphics palette from the colour register (3D9)
 gfxpal   lda cga_color
          sta lastcolor
-         ldx #0
+         lda smode
+         cmp #4
+         bcc :rgb
+         ldx #0                 ; composite: 16 colours, 2 pixels of 320
+:cp      lda comppal,x          ; mode for each composite pixel
+         stal PAL,x
+         inx
+         inx
+         cpx #32
+         bne :cp
+         rts
+:rgb     ldx #0
          lda #0
 :z       stal PAL,x
          inx
@@ -2187,164 +2209,6 @@ mul      sta mtmp
          bra :l
 :r       rts
 
-* compare and draw the text cells that changed
-drawtext ldy #0
-         stz drow
-         stz dcol
-:cmp     lda [8],y
-         cmp [12],y
-         beq :same
-         sta [12],y
-         sty celly
-         ldx smode
-         bne :c40
-         jsr drawcell
-         bra :drawn
-:c40     jsr drawcell40
-:drawn   ldy celly
-:same    iny
-         iny
-         lda dcol
-         clc
-         adc cstep
-         sta dcol
-         cmp #160
-         bcc :next
-         stz dcol
-         lda drow
-         clc
-         adc #1280
-         sta drow
-:next    cpy tbytes
-         bcc :cmp
-         rts
-
-* A = attribute (high) and character (low): cinv, ctab, font row in Y
-cellattr sta cellw
-         and #$00FF
-         asl
-         asl
-         asl
-         tay                    ; the character's 8 rows in font
-         lda cellw
-         xba
-         and #$00FF
-         sta cattr
-         stz cinv               ; inverse when the background is lit and
-         and #$0070             ; the foreground is black
-         beq :fg
-         lda cattr
-         and #$0007
-         bne :fg
-         lda #$00FF
-         sta cinv
-:fg      stz ctab               ; bright foreground: white, else grey
-         lda cattr
-         and #$0008
-         beq :r
-         lda #512
-         sta ctab
-:r       lda drow
-         clc
-         adc dcol
-         sta shroff
-         lda #8
-         sta crow
-         rts
-
-* 80 columns: a cell is 2 bytes wide
-drawcell jsr cellattr
-:r       lda font,y
-         and #$00FF
-         eor cinv
-         asl
-         clc
-         adc ctab
-         tax
-         lda expw,x
-         ldx shroff
-         stal SHR,x
-         lda shroff
-         clc
-         adc #160
-         sta shroff
-         iny
-         dec crow
-         bne :r
-         rts
-
-* 40 columns: each pixel doubled, a cell is 4 bytes wide
-drawcell40 jsr cellattr
-:r       lda font,y
-         and #$00FF
-         eor cinv
-         sta ctmp
-         lsr
-         lsr
-         lsr
-         lsr
-         tax
-         lda dbl,x              ; left half, doubled
-         and #$00FF
-         asl
-         clc
-         adc ctab
-         tax
-         lda expw,x
-         ldx shroff
-         stal SHR,x
-         lda ctmp
-         and #$000F
-         tax
-         lda dbl,x              ; right half, doubled
-         and #$00FF
-         asl
-         clc
-         adc ctab
-         tax
-         lda expw,x
-         ldx shroff
-         stal SHR+2,x
-         lda shroff
-         clc
-         adc #160
-         sta shroff
-         iny
-         dec crow
-         bne :r
-         rts
-
-* the cursor: an underline (rows 6 and 7) in white
-curdraw  lda curidx
-         cmp #$FFFF
-         beq :r
-         lda currow             ; row * 1280
-         xba
-         asl
-         asl
-         sta drow
-         lda currow
-         xba
-         clc
-         adc drow
-         sta drow
-         lda curcol
-         ldx cstep
-         jsr mul
-         clc
-         adc drow
-         clc
-         adc #6*160
-         tax
-         lda #$FFFF
-         stal SHR,x
-         stal SHR+160,x
-         lda smode
-         beq :r
-         stal SHR+2,x
-         stal SHR+162,x
-:r       rts
-
 * graphics: 200 lines of 80 bytes; even lines at 0, odd lines at 8192
 drawgfx  stz gy
          stz shroff
@@ -2377,7 +2241,10 @@ drawgfx  stz gy
          lda smode
          cmp #3
          beq :mono
+         bcs :comp
          lda cga320,x           ; 4 pixels -> 2 bytes of 320 mode
+         bra :st
+:comp    lda compw,x            ; 2 composite pixels -> 2 bytes of 320
          bra :st
 :mono    lda expw+512,x         ; 8 pixels -> 2 bytes of 640 mode
 :st      ldx shroff
@@ -2398,7 +2265,8 @@ drawgfx  stz gy
 :n       inc gy
          lda gy
          cmp #200
-         bcc :line
+         bcs *+5
+         jmp :line
          stz gfull
          rts
 
@@ -2462,6 +2330,8 @@ crow     dw 0
  put expw.s
  put font.s
  put cga320.s
+ put text16.s
+ put ctabs.s
 
 * ---------------- hard disk ----------------
 

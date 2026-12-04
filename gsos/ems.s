@@ -408,6 +408,7 @@ emsinit  lda #$FFFF
          bcc :w
          lda #EMSMAX
 :w       sta ems_want
+         cmp #0                 ; EMS off: no pages, DOS keeps 640 KB
          bne :al
          rts
 :al      pha

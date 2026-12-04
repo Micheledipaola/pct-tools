@@ -120,6 +120,9 @@ pndo     stz pn_close
          cmp #'8'
          bne *+5
          jmp :ems
+         cmp #'9'
+         bne *+5
+         jmp :comp
          cmp #'S'
          bne *+5
          jmp :save
@@ -237,6 +240,13 @@ pndo     stz pn_close
          sta ems_kb
          lda #m_pnems
          sta pn_msg
+         rts
+:comp    lda comp_on            ; off -> auto -> on -> off
+         inc
+         cmp #3
+         bcc :cp
+         lda #0
+:cp      sta comp_on
          rts
 :spk     lda spk_off
          eor #1
@@ -393,20 +403,23 @@ pnbuild  ldy #0                 ; clear: grey spaces
          ldx #m_pn8
          ldy #12*PNROWB+4
          jsr pnstr
-         ldx #m_pnS
+         ldx #m_pn9
          ldy #13*PNROWB+4
          jsr pnstr
-         ldx #m_pnR
+         ldx #m_pnS
          ldy #14*PNROWB+4
          jsr pnstr
-         ldx #m_pnA
+         ldx #m_pnR
          ldy #15*PNROWB+4
          jsr pnstr
-         ldx #m_pnQ
+         ldx #m_pnA
          ldy #16*PNROWB+4
          jsr pnstr
-         ldx #m_pnE
+         ldx #m_pnQ
          ldy #17*PNROWB+4
+         jsr pnstr
+         ldx #m_pnE
+         ldy #18*PNROWB+4
          jsr pnstr
          lda #$0F                ; the values, bright
          sta pn_attr
@@ -531,7 +544,15 @@ pnbuild  ldy #0                 ; clear: grey spaces
          jsr pnstr
          ldx #m_pnrp
          jsr pnstr
-:v8d
+:v8d     ldx #m_pnoff           ; 9: composite colours
+         lda comp_on
+         beq :v9
+         ldx #m_pnauto
+         cmp #1
+         beq :v9
+         ldx #m_pnon
+:v9      ldy #13*PNROWB+80
+         jsr pnstr
          lda #$07
          sta pn_attr
          lda pn_msg             ; the last message
@@ -791,6 +812,20 @@ cfgsave  ldx #0                 ; the text, in the 32 KB buffer after the
          jsr cfputs
 :ke2     lda #13
          jsr cfput
+         ldx #kw_comp           ; COMPOSITE OFF / AUTO / ON
+         jsr cfputs
+         lda #' '
+         jsr cfput
+         ldx #kw_off
+         lda comp_on
+         beq :kc
+         ldx #kw_auto
+         cmp #1
+         beq :kc
+         ldx #kw_on
+:kc      jsr cfputs
+         lda #13
+         jsr cfput
          tya
          sec
          sbc #4000
@@ -915,6 +950,8 @@ m_pn5    asc '5   Serial port, COM1 (COM1)',00
 m_pn6    asc '6   Floppy A: image (FLOPPYA)',00
 m_pn7    asc '7   Floppy B: image (FLOPPYB)',00
 m_pn8    asc '8   EMS memory in the IIgs (EMS)',00
+m_pn9    asc '9   CGA composite colours (COMPOSITE)',00
+m_pnauto asc 'auto (640 x 200 with colour burst)',00
 m_pnnow  asc '(now ',00
 m_pnrp   asc ')',00
 m_pnems  asc 'Save, then start PCT.GS again: the EMS size changes then.',00

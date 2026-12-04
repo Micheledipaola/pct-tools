@@ -84,8 +84,28 @@ Tested in EmuBuddy: `COPY` to `PRN` (file and printer port), `ECHO` to
   only what changed:
   - 80×25 text in 640 mode with 8×8 cells, 40×25 text with doubled cells.
     The font is CP437 from font8x8 (public domain), with the missing
-    symbols drawn by hand. Text is grey or white, with inverse video, and
-    the cursor comes from the BIOS data area.
+    symbols drawn by hand. The cursor comes from the BIOS data area.
+  - Text in the CGA's 16 colours (7.6). A 640-mode pixel has 4 colours,
+    but each scan line picks one of 16 palettes, so each text row gets a
+    palette with the colours it uses: up to 4, the ones most cells use
+    (blank cells count only their background). Rows with the same colours
+    share a palette, and a palette with room takes another row's colours
+    too; a row with more than 4, or a seventeenth set, takes the nearest
+    colours. A cell is drawn as font bits in its foreground index, the
+    rest in its background index. Attribute bit 7 blinks (3D8 bit 5) or
+    lights the background; the cursor is underlined in its cell's colour.
+    Typical DOS screens (a blue editor, a cyan bar, a red status line)
+    come out exact.
+  - CGA composite colours (7.6): 640×200 with the colour burst on (3D8
+    bit 2 clear, as games written for composite monitors set it) is shown
+    as 160×200 in the 16 artifact colours, in 320 mode. `COMPOSITE AUTO`
+    (the default) does that; `ON` also shows 320×200 that way (BIOS mode
+    4 always has the burst on, so AUTO leaves it alone); `OFF` never.
+    Key 9 in the settings. Windows 3.0 sets mode 6 (burst off) and stays
+    black and white. The colours are the IBM CGA's as measured by
+    x128.speccy.cz (compcga), with black and white made pure.
+
+  ![Coloured text and the composite colours under PCT.GS](pctgs-colour.png)
   - 320×200, 4 colours: 320 mode with the CGA's exact palettes (port 3D9).
   - 640×200, 2 colours: 640 mode, in the foreground colour.
 
@@ -357,7 +377,7 @@ checksums and a lower rate. This must be measured on real hardware early
 | 7.3b | Floppy drive types from the images (360K / 720K), so FORMAT makes 720K | **done** |
 | 7.4 | Shared folders without PRODRIVE's limits: `SET_MARK`, `SET_EOF`, `RENAME`, folders (DOS names stay 8.3) | **done** |
 | 7.5 | EMS in IIgs memory: `PCTEMS.SYS` (LIM 4.0), the page frame in card RAM 9C000-ABFFF, pages copied in and out by PCT.GS | **done** |
-| 7.6 | Second-level video: coloured 80-column text, palettes, CGA composite 16 colours | |
+| 7.6 | Second-level video: coloured 80-column text (a palette per text row), blinking, CGA composite 16 colours | **done** |
 | 7.7 | Speed and memory tiers: detect accelerators and extra RAM, turn the extras on only where they fit; AppleSqueezer 640×400/480 modes | |
 | 7.8 | Higher resolutions through a "virtual video card": a frame buffer in PC RAM read by PCT.GS, a PC-side driver for Windows 3.0, GEM and BGI, shown with AppleSqueezer modes or a scrolling view; 6845 tricks interpreted | |
 | 7.9 | PC speaker on the Ensoniq: a real tone for PIT channel 2 | |

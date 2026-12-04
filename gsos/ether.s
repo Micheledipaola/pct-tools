@@ -85,6 +85,7 @@ eth_reg  dw 0
 *   DISK /VOLUME/FOLDER/MSDOSVOL    the PC's hard disk image
 *   ETHER 4                          the slot of the network card
 *   EMS 1024 [LOW]                   expanded memory in KB (see ems.s)
+*   COMPOSITE AUTO                   CGA composite colours: OFF, AUTO, ON
 cfgread  lda 4                  ; read it into the 32 KB buffer
          sta cfr_buf
          lda 6
@@ -132,7 +133,8 @@ cfparse  sep #$20
          jmp :spk
          ldx #kw_prn-kwtab
          jsr cfkw
-         bcs :prn
+         bcc *+5
+         jmp :prn
          ldx #kw_fa-kwtab
          jsr cfkw
          bcc :nfa
@@ -151,7 +153,27 @@ cfparse  sep #$20
          jsr cfkw
          bcc :sk1
          jmp :ems
-:sk1     jmp :skip
+:sk1     ldx #kw_comp-kwtab
+         jsr cfkw
+         bcc :sk2
+         jsr cfsp               ; COMPOSITE OFF / AUTO / ON
+         ldx #kw_off-kwtab
+         jsr cfkw
+         bcc :cp1
+         stz comp_on
+         jmp :skip
+:cp1     ldx #kw_auto-kwtab
+         jsr cfkw
+         bcc :cp2
+         lda #1
+         sta comp_on
+         jmp :skip
+:cp2     ldx #kw_on-kwtab
+         jsr cfkw
+         bcc :sk2
+         lda #2
+         sta comp_on
+:sk2     jmp :skip
 :ems     jsr cfsp               ; EMS n (KB) [LOW] / EMS OFF
          jsr cfnum
          rep #$20
@@ -401,6 +423,9 @@ kw_off   asc 'OFF',00
 kw_port1 asc 'PORT1',00
 kw_port2 asc 'PORT2',00
 kw_ems   asc 'EMS',00
+kw_comp  asc 'COMPOSITE',00
+kw_auto  asc 'AUTO',00
+kw_on    asc 'ON',00
 kw_low   asc 'LOW',00
 cf_len   dw 0
 cf_num   dw 0
