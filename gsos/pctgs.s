@@ -101,6 +101,7 @@ start    phk
 * -- settings, shared folders, network --
          jsr cfgread
          jsr fdinit
+         jsr emsinit
          lda eth_slot
          beq :noeth
          ldx #m_eth
@@ -153,13 +154,16 @@ start    phk
 * main loop: serve the V30's port accesses, the disk, the keyboard and
 * the PC's interrupts. Open Apple + Control + Q stops the V30 and quits.
 mainloop jsr service
+         jsr emsdo
          jsr irqagain
+         jsr emsmem
          jsr cgaretrace
          jsr screenupd
          lda hdcmd
          beq :key
          jsr hddo
-:key     jsr sersvc
+:key     jsr dskflush
+         jsr sersvc
          jsr fdcsvc
          jsr mbpoll
          lda mb_quit
@@ -495,7 +499,9 @@ ethtab   dw $0300               ; Ether: 300-30F, 316 (only with a slot)
          dfb $FF
          dw $0316
          dfb $0F
-routetab dw $03F2               ; floppy: DOR, MSR/data, DIR/CCR
+routetab dw $02A8               ; EMS: 2A8 stops the V30, 2A9-2AF RAM only
+         dfb $0F
+         dw $03F2               ; floppy: DOR, MSR/data, DIR/CCR
          dfb $FF
          dw $03F4
          dfb $FF
@@ -578,7 +584,7 @@ service  php
          mx %11
          ldal PWAIT
          bmi :wait
-         and #$20               ; the card timer ticked: IRQ 0
+:tk      and #$20               ; the card timer ticked: IRQ 0
          beq :none
          lda #$20
          stal PWAIT
@@ -590,7 +596,9 @@ service  php
          plp
          rts
          mx %11
-:wait    ldal CTLSET            ; bit 7: the V30 reads, bit 6: 16 bits
+:wait    ldx ems_busy           ; EMS at work: the access waits for emsdo
+         bne :tk
+         ldal CTLSET            ; bit 7: the V30 reads, bit 6: 16 bits
          sta acc_flags
          ldal PORTLO
          sta acc_port
@@ -605,7 +613,9 @@ service  php
          bne :p2
          inc acc_port+1
 :p2      jsr port1
-:ack     lda #$80
+:ack     lda ems_busy           ; an EMS command: emsdo answers it
+         bne :none
+         lda #$80
          stal PWAIT             ; the V30 goes on
          rep #$30
          mx %00
@@ -661,6 +671,9 @@ portwr   lda acc_port+1
 :p2      cmp #$02
          bne :p0
          lda acc_port
+         cmp #$A8
+         bne *+5
+         jmp emswr
          cmp #$F8
          bcc :r
          jmp comwr
@@ -1433,11 +1446,13 @@ irqserve sep #$20
          sta irq_mslot
          rep #$20
          jsr claim
+         lda irq_held           ; card IRQ off while an access is held:
+         bne :not               ; then the interrupt is someone else's
          sep #$20
          ldal PWAIT
          and #$A0
          bne :ours
-         rep #$20
+:not     rep #$20
          jsr irqmslot
          lda #1
          rts
@@ -1452,9 +1467,11 @@ irqserve sep #$20
          cmp #$02
          bne :serve
          ldal PORTLO
-         cmp #$C0
+         cmp #$C0               ; the clock and EMS (2A8) wait for it
+         beq :hold
+         cmp #$A8
          bne :serve
-         lda #$80
+:hold    lda #$80
          stal CTLCLR            ; IRQ off until the main loop has served it
          rep #$20
          inc irq_held
@@ -1833,6 +1850,7 @@ kq       ds 64
  put panel.s
  put serial.s
  put fdc.s
+ put ems.s
 
 
 * ---------------- the PC's screen on Super Hi-Res ----------------
@@ -2516,6 +2534,30 @@ geometry sep #$20
          plp
          rts
 
+* A disk image was written: FlushGS 1 s after the last write. Blocks that a
+* write adds to a sparse image are only in GS/OS's index blocks until the
+* file is flushed or closed; without this they would be lost (and read
+* back as zeros) if the IIgs were turned off without quitting PCT.GS.
+dskwrote lda #1
+         sta dsk_dirty
+         lda tnow
+         sta dsk_wt
+         rts
+dskflush lda dsk_dirty
+         beq :r
+         lda tnow
+         sec
+         sbc dsk_wt
+         cmp #60
+         bcc :r
+         stz dsk_dirty
+         GSOS $2015;dskflp      ; FlushGS, every open file
+:r       rts
+dskflp   dw 1
+         dw 0
+dsk_dirty dw 0
+dsk_wt   dw 0
+
 * run the pending command: drive 024, sector 025/026, count 027, data
 * through DMA channel 3; status + 1 into 023 at the end
 hddo     lda hdcmd
@@ -2595,7 +2637,7 @@ hddo     lda hdcmd
          GSOS $2013;hdrwp       ; WriteGS
          bcc :j7
          jmp :ioerr
-:j7
+:j7      jsr dskwrote
 :next    lda hdrwlen            ; on to the next piece
          clc
          adc hdaddr
@@ -2875,7 +2917,7 @@ readtx   adrl 0
 closep   dw 1
 closeref dw 0
 
-m_title asc 'PCT.GS 0.4 - PC Transporter for GS/OS'
+m_title asc 'PCT.GS 0.5 - PC Transporter for GS/OS'
  dfb 13
  asc '(C) 2026 Michele Di Paola - MIT License'
  dfb $00

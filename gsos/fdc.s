@@ -387,6 +387,7 @@ fdcsvc   lda fd_phase
          bcs :ioe
          GSOS $2013;fdrwp
          bcs :ioe
+         jsr dskwrote
 :done    jsr fdnext
          jmp fdok
 :nf      lda #$40               ; no such sector: abnormal, no data
@@ -594,6 +595,7 @@ fdfmt    lda fd_cmd+3           ; sectors on this track
          bcs :ioe
          GSOS $2013;fdrwp
          bcs :ioe
+         jsr dskwrote
          inc fd_k
          lda fd_k
          cmp fd_cnt

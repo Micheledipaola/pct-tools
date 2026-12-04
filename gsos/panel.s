@@ -117,6 +117,9 @@ pndo     stz pn_close
          cmp #'7'
          bne *+5
          jmp :flb
+         cmp #'8'
+         bne *+5
+         jmp :ems
          cmp #'S'
          bne *+5
          jmp :save
@@ -214,6 +217,25 @@ pndo     stz pn_close
          ldx c1_ch
          jsr sccinit
          lda #m_pncom
+         sta pn_msg
+         rts
+:ems     ldx #0                 ; off, 512K, 1M, 2M, 4M, off...
+:em1     lda emssteps,x
+         cmp ems_kb
+         beq :em2
+         inx
+         inx
+         cpx #10
+         bcc :em1
+         ldx #8                 ; another value: back to off
+:em2     inx
+         inx
+         cpx #10
+         bcc :em3
+         ldx #0
+:em3     lda emssteps,x
+         sta ems_kb
+         lda #m_pnems
          sta pn_msg
          rts
 :spk     lda spk_off
@@ -368,6 +390,9 @@ pnbuild  ldy #0                 ; clear: grey spaces
          ldx #m_pn7
          ldy #11*PNROWB+4
          jsr pnstr
+         ldx #m_pn8
+         ldy #12*PNROWB+4
+         jsr pnstr
          ldx #m_pnS
          ldy #13*PNROWB+4
          jsr pnstr
@@ -484,6 +509,29 @@ pnbuild  ldy #0                 ; clear: grey spaces
          ldx #m_pnpp
 :v5a     ldy #9*PNROWB+80
          jsr pnstr
+         ldx #m_pnoff           ; 8: EMS (from the next start)
+         lda ems_kb
+         beq :v8
+         jsr emsdec
+         ldx #ems_s
+:v8      ldy #12*PNROWB+80
+         jsr pnstr
+         lda ems_n              ; in use now, if not the same
+         asl
+         asl
+         asl
+         asl
+         cmp ems_kb
+         beq :v8d
+         jsr emsdec
+         ldx #m_pnnow
+         ldy #12*PNROWB+92
+         jsr pnstr
+         ldx #ems_s
+         jsr pnstr
+         ldx #m_pnrp
+         jsr pnstr
+:v8d
          lda #$07
          sta pn_attr
          lda pn_msg             ; the last message
@@ -725,6 +773,24 @@ cfgsave  ldx #0                 ; the text, in the 32 KB buffer after the
 :k9      jsr cfputs
          lda #13
          jsr cfput
+         ldx #kw_ems            ; EMS n [LOW] / EMS OFF
+         jsr cfputs
+         lda #' '
+         jsr cfput
+         lda ems_kb
+         bne :ke
+         ldx #kw_off
+         jsr cfputs
+         bra :ke2
+:ke      jsr cfdec
+         lda ems_low
+         beq :ke2
+         lda #' '
+         jsr cfput
+         ldx #kw_low
+         jsr cfputs
+:ke2     lda #13
+         jsr cfput
          tya
          sec
          sbc #4000
@@ -838,7 +904,7 @@ cfw_req  adrl 0
 cfg_head asc '# PCT.CONFIG - written by PCT.GS (Open Apple-Esc in PCT.GS changes it)',0D,00
 kw_spk   asc 'SPEAKER ',00
 m_off    asc 'OFF',00
-m_pntitle asc 'PCT.GS 0.4 - Settings',00
+m_pntitle asc 'PCT.GS 0.5 - Settings',00
 m_pnname asc 'PCT.GS - the PC Transporter under GS/OS',00
 m_pncopy asc '(C) 2026 Michele Di Paola - MIT License - github.com/Micheledipaola/pct-tools',00
 m_pn1    asc '1   Hard disk image (DISK)',00
@@ -848,6 +914,11 @@ m_pn4    asc '4   Printer, LPT1 (PRINTER)',00
 m_pn5    asc '5   Serial port, COM1 (COM1)',00
 m_pn6    asc '6   Floppy A: image (FLOPPYA)',00
 m_pn7    asc '7   Floppy B: image (FLOPPYB)',00
+m_pn8    asc '8   EMS memory in the IIgs (EMS)',00
+m_pnnow  asc '(now ',00
+m_pnrp   asc ')',00
+m_pnems  asc 'Save, then start PCT.GS again: the EMS size changes then.',00
+emssteps dw 0,512,1024,2048,4096
 m_pnfl   asc 'Floppy changed. Another size (360K/720K): restart the PC (R).',00
 m_pnfile asc 'file ',00
 m_pnpp   asc 'printer port',00
@@ -865,7 +936,7 @@ m_pnslot asc 'slot ',00
 m_pnext  asc 'Save, then start PCT.GS again: disk and network change then.',00
 m_pnsaved asc 'Saved in PCT.CONFIG. The disk and the network change at the next start.',00
 m_pnserr asc 'PCT.CONFIG could not be written. GS/OS error $',00
-m_ab1    asc 'PCT.GS 0.4 - the PC Transporter under GS/OS',00
+m_ab1    asc 'PCT.GS 0.5 - the PC Transporter under GS/OS',00
 m_ab2    asc '(C) 2026 Michele Di Paola',00
 m_ab3    asc 'MIT License - github.com/Micheledipaola/pct-tools',00
 m_ab4    asc 'Runs MS-DOS on the Applied Engineering PC Transporter in place of',00

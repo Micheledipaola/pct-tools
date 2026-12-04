@@ -131,6 +131,49 @@ writing anywhere in a binary file, seeking back without reopening, and
 cutting a file short. Tested in EmuBuddy with `prodrive/RANDTEST.ASM`;
 under AEPC PRODRIVE 1.1 behaves as 1.0.
 
+**EMS in the IIgs's memory (7.5)**: with `EMS n` in `PCT.CONFIG` (n in
+KB, up to 8 MB; also key 8 in the settings) PCT.GS takes n KB from the
+Memory Manager in 16 KB blocks, and `ems/PCTEMS.SYS` (in `CONFIG.SYS`)
+gives the PC LIM EMS 4.0 on them. The card has no memory to spare, so the
+page frame is card RAM the V30 already sees: `9C00` (the top 16 KB of the
+640 KB) and `A000-ABFF` below the BIOS, four 16 KB windows in a row. Once
+the BIOS has counted 640 KB, PCT.GS puts 624 KB in `40:13`, so DOS stays
+below the frame. `EMS n LOW` puts the frame at `9000-9FFF` instead (DOS
+then has 576 KB), for a card whose V30 would not see `A0000`.
+
+Mapping a page copies the window's old page back to the IIgs and the new
+one in, through `$CF03`: about 0.15 s a page on a 2.8 MHz IIgs (the slot
+bus is 1 MHz), less with an accelerator. PCTEMS skips a map that changes
+nothing. Good for RAM disks, disk caches and big documents; slow for
+programs that switch pages all the time. A page in two windows at once is
+copied back from the other window first; after that the two copies are
+separate.
+
+The driver talks to PCT.GS through ports 2A8-2AF: 2A9 the command (0-3
+map into window n, `$10` INFO, `$11` RESET, `$20-$23` empty window n
+without copying back), 2AA/2AB the page, `OUT 2A8` runs it (only 2A8 is
+routed; the V30 waits). The copy runs in the main loop in 256-byte blocks
+with interrupts on between them; meanwhile the interrupt handler holds the
+access, as it does for the clock. INFO answers `P` `G`, the number of
+pages and the frame's segment.
+
+PCTEMS has functions 40h-54h, 57h (move and exchange), 58h, 59h/01, 5Ah
+and 5Ch. Not there: 55h/56h (84h), and the operating-system functions
+59h/00, 5Bh and 5Dh (A4h). It reports version 4.0, which DOS 5's `MEM`
+needs before it shows EMS. Tested in EmuBuddy with MS-DOS 5: `MEM` (512 KB
+of EMS, 624 KB conventional), `RAMDRIVE.SYS 256 /A` (files copied to the
+RAM disk and back, the same bytes), `ems/EMSTEST.COM` (every page through
+every window) and `ems/EMS4TEST.COM` (the 4.0 functions). Under AEPC,
+PCTEMS says PCT.GS is not running and installs nothing.
+
+**Disk images flushed after writes (7.5)**: PCT.GS keeps the hard disk
+and floppy images open. When a write goes to a part of a sparse image
+that was never written, ProDOS adds blocks, and GS/OS keeps the new index
+blocks in memory until the file is flushed or closed. PCT.GS now calls
+`FlushGS` one second after the last write, so nothing is lost if the IIgs
+is turned off without quitting PCT.GS (before, those parts read back as
+zeros).
+
 **Ether (phase 6)**: with `ETHER n` in `PCT.CONFIG`, ports 300-30F reach
 the registers of slot `n` and port 316 runs the block transfers, as the
 ETHER driver does under AEPC (ports 310-315 stay in the dual-ported RAM).
@@ -313,7 +356,7 @@ checksums and a lower rate. This must be measured on real hardware early
 | 7.3 | Floppy drives A: and B: on image files, swapped from the panel (Apple drives and AE's TransDrive: not planned, they need AE's own disk format or the card's ISM) | **done** |
 | 7.3b | Floppy drive types from the images (360K / 720K), so FORMAT makes 720K | **done** |
 | 7.4 | Shared folders without PRODRIVE's limits: `SET_MARK`, `SET_EOF`, `RENAME`, folders (DOS names stay 8.3) | **done** |
-| 7.5 | EMS in IIgs memory | |
+| 7.5 | EMS in IIgs memory: `PCTEMS.SYS` (LIM 4.0), the page frame in card RAM 9C000-ABFFF, pages copied in and out by PCT.GS | **done** |
 | 7.6 | Second-level video: coloured 80-column text, palettes, CGA composite 16 colours | |
 | 7.7 | Speed and memory tiers: detect accelerators and extra RAM, turn the extras on only where they fit; AppleSqueezer 640×400/480 modes | |
 | 7.8 | Higher resolutions through a "virtual video card": a frame buffer in PC RAM read by PCT.GS, a PC-side driver for Windows 3.0, GEM and BGI, shown with AppleSqueezer modes or a scrolling view; 6845 tricks interpreted | |

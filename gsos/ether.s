@@ -84,6 +84,7 @@ eth_reg  dw 0
 * A text file next to PCT.GS, one setting per line (# starts a comment):
 *   DISK /VOLUME/FOLDER/MSDOSVOL    the PC's hard disk image
 *   ETHER 4                          the slot of the network card
+*   EMS 1024 [LOW]                   expanded memory in KB (see ems.s)
 cfgread  lda 4                  ; read it into the 32 KB buffer
          sta cfr_buf
          lda 6
@@ -146,7 +147,24 @@ cfparse  sep #$20
          jsr cfkw
          bcc :sk0
          jmp :com
-:sk0     jmp :skip
+:sk0     ldx #kw_ems-kwtab
+         jsr cfkw
+         bcc :sk1
+         jmp :ems
+:sk1     jmp :skip
+:ems     jsr cfsp               ; EMS n (KB) [LOW] / EMS OFF
+         jsr cfnum
+         rep #$20
+         lda cf_num
+         sta ems_kb
+         sep #$20
+         jsr cfsp
+         ldx #kw_low-kwtab
+         jsr cfkw
+         bcc :em2
+         lda #1
+         sta ems_low
+:em2     jmp :skip
 :prn     jsr cfsp               ; PRINTER OFF / PORT1 [baud] / a file
          ldx #kw_off-kwtab
          jsr cfkw
@@ -382,6 +400,8 @@ kw_fb    asc 'FLOPPYB',00
 kw_off   asc 'OFF',00
 kw_port1 asc 'PORT1',00
 kw_port2 asc 'PORT2',00
+kw_ems   asc 'EMS',00
+kw_low   asc 'LOW',00
 cf_len   dw 0
 cf_num   dw 0
 cf_t     dw 0
