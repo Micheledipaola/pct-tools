@@ -61,17 +61,25 @@ start    phk
 * -- find the card --
          ldx #m_find
          jsr puts
+         jsr dstep
+         dw $01
          jsr findcard
          bcc :found
          ldx #m_nocard
          jsr puts
+         jsr newline
+         jsr fcwhy
          jmp idle
 :found   lda slot
          jsr puthex8
          jsr newline
+         jsr dstep
+         dw $02
          jsr ramaepc            ; files on the card's RAM disk? ask first
 
 * -- reset the V30, clear the routing table --
+         jsr dstep
+         dw $03
          jsr cardreset
          ldx #m_reset
          jsr puts
@@ -80,6 +88,8 @@ start    phk
 * -- load the BIOS --
          ldx #m_bios
          jsr puts
+         jsr dstep
+         dw $04
          jsr loadbios
          bcc :biosok
          pha
@@ -100,9 +110,17 @@ start    phk
          jsr newline
 
 * -- settings, shared folders, network --
+         jsr dstep
+         dw $05
          jsr cfgread
+         jsr dstep
+         dw $06
          jsr fdinit
+         jsr dstep
+         dw $07
          jsr hwprobe
+         jsr dstep
+         dw $08
          jsr emsinit
          lda eth_slot
          beq :noeth
@@ -115,6 +133,8 @@ start    phk
 * -- hard disk --
          ldx #m_hd
          jsr puts
+         jsr dstep
+         dw $09
          jsr hdopen
          bcc :hdok
          pha
@@ -131,11 +151,23 @@ start    phk
          ldx #m_cyl
          jsr puts
          jsr newline
+         jsr dstep
+         dw $0A
          jsr geometry
-:run     jsr scralloc
+:run   jsr dstep
+         dw $0B
+         jsr scralloc
+         jsr dstep
+         dw $0C
          jsr mouseinit
+         jsr dstep
+         dw $0D
          jsr routing
+         jsr dstep
+         dw $0E
          jsr serinit
+         jsr dstep
+         dw $0F
          jsr irqon
 
 * -- run --
@@ -145,6 +177,8 @@ start    phk
          pla
          sta tstart
          pla
+         jsr dstep
+         dw $10
          jsr v30run
          ldx #m_run
          jsr puts
@@ -155,36 +189,71 @@ start    phk
 
 * main loop: serve the V30's port accesses, the disk, the keyboard and
 * the PC's interrupts. Open Apple + Control + Q stops the V30 and quits.
-mainloop jsr service
+mainloop   jsr dstep
+         dw $80
+         jsr service
+         jsr dstep
+         dw $81
          jsr emsdo
+         jsr dstep
+         dw $82
          jsr irqagain
+         jsr dstep
+         dw $83
          jsr emsmem
+         jsr dstep
+         dw $84
          jsr cgaretrace
+         jsr dstep
+         dw $85
          jsr screenupd
          lda hdcmd
          beq :key
+         jsr dstep
+         dw $86
          jsr hddo
-:key     jsr dskflush
+:key   jsr dstep
+         dw $87
+         jsr dskflush
+         jsr dstep
+         dw $88
          jsr sersvc
+         jsr dstep
+         dw $89
          jsr fdcsvc
+         jsr dstep
+         dw $8A
          jsr mbpoll
          lda mb_quit
          bne :quit
+         jsr dstep
+         dw $8B
          jsr keyin
          bcs :quit
+         jsr dstep
+         dw $8C
          jsr aehotkey
          lda k_panel
          beq :feed
          stz k_panel
+         jsr dstep
+         dw $8D
          jsr panel
          bcs :quit
 :feed
          php                    ; the interrupt handler shares the 8259 state
          sei
+         jsr dstep
+         dw $8E
          jsr kbdfeed
+         jsr dstep
+         dw $8F
          jsr mousepoll
+         jsr dstep
+         dw $90
          jsr picdeliver
          plp
+         jsr dpass
          brl mainloop
 :quit    jsr mbshut
          ldx #0
@@ -292,6 +361,9 @@ findcard php
          sta :rom+2             ; touch $Cn00: the card takes $C800
          ldal CLRROM
 :rom     ldal $00C000
+         ldx slot
+         lda #'1'               ; why not: 1 pointer not readable
+         sta fc_why,x
          ldal PTR0
          tax
          ldal PTR1
@@ -299,6 +371,11 @@ findcard php
          txa
          cmpl PTR0
          bne :no
+         phx
+         ldx slot
+         lda #'2'               ; 2 pointer does not count up
+         sta fc_why,x
+         plx
 :inc     inx
          ldal PDATA             ; reading the data counts the pointer up
          txa
@@ -310,12 +387,21 @@ findcard php
          tya
          cmpl PTR1
          bne :no
-         lda #3                 ; window RAM answers
+         ldx slot
+         lda #'3'               ; 3 window RAM does not answer
+         sta fc_why,x
+         lda #$0A               ; window address, as AEPC sets it
+         stal $00CF05
+         stal $00CF06
+         lda #3                 ; window RAM answers in one of two modes
          jsr :win
-         bne :no
+         beq :yes
          lda #1
          jsr :win
          bne :no
+:yes     ldx slot
+         lda #'+'
+         sta fc_why,x
          rep #$30
          mx %00
          clc
@@ -338,6 +424,31 @@ findcard php
          cmpl WIN2
 :wr      rts
          mx %00
+
+* why each slot was not the card, for the message: "7:1 6:3 ..."
+fcwhy    ldx #7
+:l       phx
+         txa
+         clc
+         adc #'0'
+         sep #$20
+         jsr putc
+         lda #':'
+         jsr putc
+         rep #$20
+         plx
+         phx
+         lda fc_why,x
+         sep #$20
+         jsr putc
+         lda #' '
+         jsr putc
+         rep #$20
+         plx
+         dex
+         bne :l
+         jmp newline
+fc_why   asc '        '
 
 * claim the $C800 space for the card's slot (other cards' firmware may
 * have taken it since)
@@ -1939,7 +2050,14 @@ screenupd pha
          cmp #120
          bcs :init
          rts
-:init    jsr shrinit
+:init    lda dbgon               ; debug: only after one loop pass
+         beq :sw
+         lda dpassn
+         bne :dk
+         rts
+:dk      jsr dstep
+         dw $FF
+:sw      jsr shrinit
          inc shr_on
 :on      ldx tint_t             ; every tint_t (text) or tint_g ticks
          lda smode
@@ -2736,6 +2854,74 @@ hdrwlen  adrl 0
          adrl 0
 hdclosep dw 1
 hdcloseref dw 0
+
+
+* ---- debug: step by step (dbgon = 1 in the debug build) ----
+* Before each startup call: "#nn" and a key. In the main loop the same
+* for the first 2 passes, numbers from $80.
+dbgon    dw 0
+dstepn   dw 1
+ds_vbl   dw 0
+dpassn   dw 0
+dstep    php                    ; jsr dstep / dw n: step n, then a key
+         rep #$30
+         pha
+         phx
+         lda 6,s                ; return address - 1: the dw follows
+         tax
+         lda: 1,x
+         sta dstepn
+         txa
+         clc
+         adc #2
+         sta 6,s
+         lda dbgon
+         beq :x
+         lda dstepn
+         cmp #$80               ; main loop steps: the first pass only
+         bcc :p
+         cmp #$FF
+         beq :p
+         lda dpassn
+         bne :x
+:p       lda #'#'
+         sep #$20
+         jsr putc
+         rep #$20
+         lda dstepn
+         jsr puthex8
+         sep #$20
+         ldx #360               ; a key, or 3 s (360 edges of the VBL bit)
+         ldal $00C019
+         and #$80
+         sta ds_vbl
+:k       ldal $00C000
+         bmi :kk
+         ldal $00C019
+         and #$80
+         cmp ds_vbl
+         beq :k
+         sta ds_vbl
+         dex
+         bne :k
+         bra :kn
+:kk      stal $00C010
+:kn      lda #' '
+         jsr putc
+         rep #$20
+:x       plx
+         pla
+         plp
+         rts
+dpass    php
+         pha
+         lda dpassn
+         cmp #1
+         bcs :x
+         inc dpassn
+:x       pla
+         plp
+         rts
 
 * ---- text screen ----
 
