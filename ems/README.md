@@ -1,7 +1,8 @@
 # PCTEMS: expanded memory for PCT.GS
 
 `PCTEMS.SYS` gives MS-DOS expanded memory (LIM EMS 4.0) in the IIgs's own
-RAM. It needs PCT.GS 0.5 or later; under AEPC.SYSTEM it installs nothing.
+RAM, up to 16 MB (an AppleSqueezer GS has 14 MB). `EMS AUTO` in
+`PCT.CONFIG` takes all the free memory but 2 MB. It needs PCT.GS 0.5 or later; under AEPC.SYSTEM it installs nothing.
 
 ## Setting it up
 

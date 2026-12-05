@@ -10,6 +10,8 @@
 ; 9000-9C00). DOS then has 624 KB (576 with LOW). Mapping a page makes
 ; PCT.GS copy the window's old page back to the IIgs and the new one in.
 ;
+; Up to 16 MB (1024 pages). The resident part grows by 2 bytes a page.
+;
 ; Functions 40h-54h, 57h-5Ah and 5Ch of LIM 4.0. Not there: 55h/56h (map
 ; and jump/call: 84h) and the operating-system functions 59h/00, 5Bh, 5Dh
 ; (A4h, access denied). One handle (0) belongs to the system, 1-63 are
@@ -30,7 +32,7 @@ P_LO    equ 2AAh
 P_N     equ 2ACh
 P_SEG   equ 2AEh
 NH      equ 64                  ; handles 0-63
-MAXP    equ 512                 ; pages (8 MB)
+MAXP    equ 1024                ; pages (16 MB: an AppleSqueezer's 14 MB fit)
 FREE    equ 0FFh
 
 ; the caller's registers, saved by int67 (BP points at them)
@@ -1072,15 +1074,16 @@ mx_w1   dw 0
 mx_s    db 0, 0, 0, 0, 0, 0, 0
 mx_d    db 0, 0, 0, 0, 0, 0, 0
 
-owner   times MAXP db FREE              ; each page's handle
-lidx    times MAXP dw 0                 ; and its number in the handle
 hused   db 1                            ; handle 0: the system's, always open
         times NH-1 db 0
 hsaved  times NH db 0
 hpages  times NH dw 0
 hsave   times NH*4 dw 0
 hname   times NH*8 db 0
-resend:
+owner   times MAXP db FREE              ; each page's handle
+; each page's number in its handle: 2 bytes a page, as many pages as
+; PCT.GS has; it is the last thing that stays, over the INIT code
+lidx:
 
 ; ------------------------------------------------------------------
 ; INIT (from here on given back to DOS)
@@ -1162,7 +1165,10 @@ init:   push cx
         mov ah, 9
         int 21h
         les bx, [reqp]
-        mov word [es:bx+14], resend     ; what stays
+        mov ax, [npages]                ; what stays: up to lidx's end
+        shl ax, 1
+        add ax, lidx
+        mov word [es:bx+14], ax
         mov [es:bx+16], cs
         mov word [es:bx+3], 0
         jmp .r

@@ -203,19 +203,26 @@ hwdec    phy
          ply
          rts
 
-* EMS AUTO: half of the free memory beyond 1 MB, at most 8 MB, in 64 KB
-* steps -> A (KB, 0 if too little)
+* EMS AUTO -> A (KB, 0 if too little), in 64 KB steps, at most 16 MB:
+* with 4 MB free or more all of it but 2 MB (GS/OS keeps those), with
+* less half of what is beyond 1 MB. 8 MB IIgs: 5.9 MB; 14 MB
+* AppleSqueezer: about 11.5 MB; 4 MB IIgs: about 1.3 MB.
 emsauto  lda hp_free
+         cmp #4096
+         bcc :half
          sec
+         sbc #2048
+         bra :c
+:half    sec
          sbc #1024
          bcc :no
          lsr
-         and #$FFC0
+:c       and #$FFC0
          cmp #512
          bcc :no
-         cmp #8192
+         cmp #16384
          bcc :r
-         lda #8192
+         lda #16384
 :r       rts
 :no      lda #0
          rts

@@ -17,7 +17,8 @@
 * The BIOS counts 640 KB of memory. As soon as it has, PCT.GS writes the
 * frame's start in 40:13 (624 KB, or 576 with LOW) so that DOS stays below.
 
-EMSMAX   = 512                  ; 8 MB, as LIM 3.2 allows
+EMSMAX   = 1024                 ; 16 MB (LIM 4.0 allows 32): an
+                                ; AppleSqueezer's 14 MB fit
 
          mx %11
 emswr    lda #1                 ; from the port trap: the main loop does it,

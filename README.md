@@ -15,7 +15,7 @@ for real hardware and were developed and tested in the
 | [`gsos/`](gsos/), [`docs/GSOS_PORT.md`](docs/GSOS_PORT.md) | **PCT.GS** (version 0.5, in progress): runs MS-DOS on the PC Transporter under GS/OS in place of `AEPC.SYSTEM`. See [PCT.GS](#pctgs) below. [`gsos/disk/`](gsos/disk/) builds a 32 MB boot volume |
 | [`docs/AEPC_PROTOCOL.md`](docs/AEPC_PROTOCOL.md) | What `AEPC.SYSTEM` does for the V30: start-up, IRQ, every PC port, hard disk, clock, floppy, mailbox |
 | [`tools/dis816.py`](tools/) | 6502/65816 flow-tracing disassembler (Merlin 32 output); with `aepc_cfg.py` it rebuilds a byte-identical source of your own `AEPC.SYSTEM` |
-| [`ems/`](ems/) | **PCTEMS.SYS**: expanded memory (LIM EMS 4.0, up to 8 MB) for the PC in the IIgs's RAM, under PCT.GS (`EMS n` in `PCT.CONFIG`) |
+| [`ems/`](ems/) | **PCTEMS.SYS**: expanded memory (LIM EMS 4.0, up to 16 MB) for the PC in the IIgs's RAM, under PCT.GS (`EMS n` in `PCT.CONFIG`) |
 | [`net/`](net/) | **ETHER** + **PCTPKT.COM**: networking. ETHER is an AE device driver that exposes the registers of another slot as PC I/O ports. PCTPKT is a packet driver for an Uthernet II (W5100) or a CoGS card. mTCP, WATTCP and other packet driver programs run on top |
 
 ## PCT.GS
@@ -38,8 +38,9 @@ included) and serves everything the PC asks for through GS/OS:
 - **Network**: Ether + PCTPKT with an Uthernet II or a CoGS card.
 - **Printer** (to a file or the printer port) and **COM1** on an IIgs
   serial port.
-- **EMS**: up to 8 MB of expanded memory in the IIgs's RAM with
-  `PCTEMS.SYS` (`EMS AUTO` takes half of the free memory).
+- **EMS**: up to 16 MB of expanded memory in the IIgs's RAM with
+  `PCTEMS.SYS` (an AppleSqueezer's 14 MB fit; `EMS AUTO` takes all the
+  free memory but 2 MB).
 - **Accelerators**: the CPU's speed is measured at start-up (stock,
   ZipGS, TransWarp GS, AppleSqueezer); a faster IIgs redraws the PC's
   screen more often.

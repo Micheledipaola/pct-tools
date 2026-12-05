@@ -222,18 +222,18 @@ pndo     stz pn_close
          lda #m_pncom
          sta pn_msg
          rts
-:ems     ldx #0                 ; off, auto, 512K, 1M, 2M, 4M, off...
+:ems     ldx #0                 ; off, auto, 512K, 1M, 2M, 4M, 8M, 12M, off
 :em1     lda emssteps,x
          cmp ems_kb
          beq :em2
          inx
          inx
-         cpx #12
+         cpx #16
          bcc :em1
-         ldx #10                ; another value: back to off
+         ldx #14                ; another value: back to off
 :em2     inx
          inx
-         cpx #12
+         cpx #16
          bcc :em3
          ldx #0
 :em3     lda emssteps,x
@@ -967,7 +967,7 @@ m_pnauto asc 'auto (640 x 200 with colour burst)',00
 m_pnnow  asc '(now ',00
 m_pnrp   asc ')',00
 m_pnems  asc 'Save, then start PCT.GS again: the EMS size changes then.',00
-emssteps dw 0,$FFFF,512,1024,2048,4096
+emssteps dw 0,$FFFF,512,1024,2048,4096,8192,12288
 m_pnfl   asc 'Floppy changed. Another size (360K/720K): restart the PC (R).',00
 m_pnfile asc 'file ',00
 m_pnpp   asc 'printer port',00

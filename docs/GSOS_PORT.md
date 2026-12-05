@@ -152,7 +152,7 @@ cutting a file short. Tested in EmuBuddy with `prodrive/RANDTEST.ASM`;
 under AEPC PRODRIVE 1.1 behaves as 1.0.
 
 **EMS in the IIgs's memory (7.5)**: with `EMS n` in `PCT.CONFIG` (n in
-KB, up to 8 MB; also key 8 in the settings) PCT.GS takes n KB from the
+KB, up to 16 MB, so an AppleSqueezer's 14 MB fit; also key 8 in the settings) PCT.GS takes n KB from the
 Memory Manager in 16 KB blocks, and `ems/PCTEMS.SYS` (in `CONFIG.SYS`)
 gives the PC LIM EMS 4.0 on them. The card has no memory to spare, so the
 page frame is card RAM the V30 already sees: `9C00` (the top 16 KB of the
@@ -177,7 +177,8 @@ with interrupts on between them; meanwhile the interrupt handler holds the
 access, as it does for the clock. INFO answers `P` `G`, the number of
 pages and the frame's segment.
 
-PCTEMS has functions 40h-54h, 57h (move and exchange), 58h, 59h/01, 5Ah
+PCTEMS takes up to 1024 pages (16 MB); its resident part is about 4.6 KB
+plus 2 bytes a page. It has functions 40h-54h, 57h (move and exchange), 58h, 59h/01, 5Ah
 and 5Ch. Not there: 55h/56h (84h), and the operating-system functions
 59h/00, 5Bh and 5Dh (A4h). It reports version 4.0, which DOS 5's `MEM`
 needs before it shows EMS. Tested in EmuBuddy with MS-DOS 5: `MEM` (512 KB
@@ -197,8 +198,10 @@ RAM (7962K free)"). What changes with it:
 
 - the PC's screen is redrawn every 6 ticks below 4 MHz, every 3 (text) or
   4 (graphics) up to 10 MHz, every 2 or 3 above;
-- `EMS AUTO` (also in the settings, key 8) takes half of the free memory
-  beyond 1 MB, at most 8 MB, in 64 KB steps (3456K on an 8 MB IIgs).
+- `EMS AUTO` (also in the settings, key 8) takes, with 4 MB free or more,
+  all the free memory but 2 MB (left to GS/OS), otherwise half of what is
+  beyond 1 MB; at most 16 MB, in 64 KB steps. In EmuBuddy with 13.5 MB:
+  11968K of EMS, `MEM` shows 12 MB, `EMSTEST` checks all 732 free pages.
 
 **AppleSqueezer GS Turbo modes (7.7, waiting)**: the Turbo (core 27) adds
 640×400 and 640×480 on its HDMI output only, working on the Turbo's own
