@@ -71,6 +71,7 @@ welcome: see [Help wanted](#help-wanted-tests-on-a-real-pc-transporter).
 3. Copy your `MSDOSVOL` (the PC's hard disk made by AEPC) to `/PCT.GS/`,
    or write its path on the `DISK` line of `/PCT.GS/SYSTEM/PCT.CONFIG`.
 4. Start the IIgs from the volume. Settings: Open Apple-Esc.
+5. Drive B: is a floppy image with the DOS tools and tests: `COPY B:*.* C:\`.
 
 **EMS under PCT.GS**: `EMS 1024` in `PCT.CONFIG` (or key 8 in the
 settings), then `DEVICE=C:\PCTEMS.SYS` in the PC's `CONFIG.SYS`.

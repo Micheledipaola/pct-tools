@@ -1,15 +1,22 @@
 #!/bin/sh
-# Build a 32 MB PCT.GS boot volume from an Apple System Disk (System 6.0.x):
-#   gsos/disk/mkhd.sh System.Disk.po PCT.GS.32MB.po [AEPCBIOS]
-# The volume is called PCT.GS. PCT.GS becomes SYSTEM/START (the Finder is
-# kept as SYSTEM/FINDER). AEPCBIOS (Applied Engineering's code) is added only
-# if you give your own copy.
+# 32 MB PCT.GS boot volume from the English System.Disk (System 6.0.x)
+#   mkhd.sh test   -> /tmp/gs/hd.po   (with AEPCBIOS, test settings)
+#   mkhd.sh share  -> /tmp/gs/PCT.GS.32MB.po (no AE code: users add AEPCBIOS)
 set -e
-D=$(cd "$(dirname "$0")" && pwd); T=$D/../../tools
-python3 $T/prodos_grow.py "$1" "$2" 65535 PCT.GS
-python3 $T/prodos_ren.py "$2" /SYSTEM/START FINDER
-python3 $T/prodos_add.py "$2" /SYSTEM/START B3 0000 $D/../PCT.GS
-python3 $T/prodos_add.py "$2" /SYSTEM/PCT.CONFIG 04 0000 $D/PCT.CONFIG
-python3 $T/prodos_add.py "$2" /README.TXT 04 0000 $D/README.TXT
-[ -n "$3" ] && python3 $T/prodos_add.py "$2" /SYSTEM/AEPCBIOS 06 0000 "$3"
-echo "$2 ready"
+T=/home/claude/tools
+SRC=/mnt/user-data/uploads/0840edf8-System.Disk.po
+mkdir -p /tmp/gs
+if [ "$1" = share ]; then OUT=/tmp/gs/PCT.GS.32MB.po; else OUT=/tmp/gs/hd.po; fi
+python3 $T/prodos_grow.py "$SRC" $OUT 65535 PCT.GS >/dev/null
+python3 $T/prodos_ren.py $OUT /SYSTEM/START FINDER >/dev/null
+python3 $T/prodos_add.py $OUT /SYSTEM/START B3 0000 /home/claude/pctgs/src/PCT.GS >/dev/null
+if [ "$1" = share ]; then
+  cp /home/claude/pctgs/share/PCT.CONFIG /tmp/gs/cfg
+  python3 $T/prodos_add.py $OUT /README.TXT 04 0000 /home/claude/pctgs/share/README.TXT >/dev/null
+else
+  python3 $T/prodos_add.py $OUT /SYSTEM/AEPCBIOS 06 0000 "/tmp/aep/AEPCBIOS#6b0000" >/dev/null
+  printf "${PCTCFG:-DISK /PRODOS32MB/MSDOSVOL\rETHER 4\r}" > /tmp/gs/cfg
+fi
+python3 $T/prodos_add.py $OUT /SYSTEM/PCT.CONFIG 04 0000 /tmp/gs/cfg >/dev/null
+python3 $T/prodos_add.py $OUT /DOSTOOLS.720 06 0000 /home/claude/pctgs/share/DOSTOOLS.720 >/dev/null
+echo "$OUT ok"
