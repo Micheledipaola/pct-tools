@@ -218,7 +218,7 @@ built to use them.
 |---|---|---|
 | PRODRIVE | tested | not yet |
 | ETHER + PCTPKT with Uthernet II | tested under AEPC (DHCP, ping, HTTP) and PCT.GS (DHCP, ping) | not yet |
-| PCT.GS | phases 1-6 tested | MS-DOS and Windows 3.0 run (slot 6, AppleSqueezer, 2.8 MHz); EMS: 11 MB, EMSTEST and EMS4TEST all OK; coloured text and composite colours OK; D: to be tested |
+| PCT.GS | phases 1-6 tested | MS-DOS and Windows 3.0 run (slot 6, AppleSqueezer, 2.8 MHz); EMS: 11 MB, EMSTEST and EMS4TEST all OK; coloured text and composite colours OK; drive D: OK |
 | PCTPKT with CoGS | written to the CoGS technical reference, not yet run | not yet |
 
 Reports from real hardware are welcome.
