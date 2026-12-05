@@ -505,10 +505,12 @@ cardreset php
          stal PTR1
          lda #$0B
          stal PTR2
-         ldx #0
-         lda #0
-:clr     stal PDATA             ; 512 bytes = 1024 port nibbles
-         stal PDATA
+         ldx #0                 ; the table is BF400 + (port & 3FE):
+         lda #0                 ; 1024 bytes for ports 000-3FF. On a real
+:clr     stal PDATA             ; card RAM starts random: clearing only
+         stal PDATA             ; 512 left ports 200-3FF routed at random
+         stal PDATA             ; (2AC-2AD read FF, the Ether block ports
+         stal PDATA             ; 310-315 never reached the RAM)
          dex
          bne :clr
          lda #$00               ; as AEPC: the PC screen memory (card

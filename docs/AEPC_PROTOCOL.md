@@ -83,7 +83,12 @@ an even port, the high nibble for an odd one. 0 = the dual-ported RAM only;
 even = the 6502 is told and the V30 continues with the value already there;
 odd on a read = the 6502 computes the value and the V30 runs the `IN`
 again. `AEPC.SYSTEM` computes the table at start-up (it is not stored in
-the file). What it writes, for ports 000-1FF:
+the file). The table spans 1 KB (`BF400`-`BF7FF`, even bytes used), and a
+host must write all of it: a real card's RAM starts with junk, so any entry
+left alone routes its ports at random (PCT.GS cleared only 512 bytes until
+6 December 2026: on a real card ports 200-3FF misbehaved, such as EMS's
+2AC-2AD and Ether's 310-315; EmuBuddy's RAM starts at zero and hid it.
+`EMUBUDDY_PCXRAND=1` now starts it with junk). What it writes, for ports 000-1FF:
 
 | Ports | Nibble |
 |---|---|
