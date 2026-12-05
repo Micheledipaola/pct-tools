@@ -34,9 +34,9 @@ included) and serves everything the PC asks for through GS/OS:
   monitors.
 - **Keyboard and mouse** (a Mouse Systems mouse on COM2, read straight
   from the ADB hardware), the IIgs clock for DOS, card interrupts through
-  GS/OS. Open Apple + 1 ... 0 = F1 ... F10; Open Apple or Option + another
-  key = Alt + key; Open Apple or Option pressed and let go alone = Alt
-  (Windows: the menu bar).
+  GS/OS. Open Apple + 1 ... 0 = F1 ... F10; Option + key = Alt + key
+  (Open Apple + key and Open Apple alone as Alt: not working yet on a real
+  IIgs).
 - **Shared folders**: PRODRIVE on any GS/OS volume, including names that
   are not valid in ProDOS.
 - **Network**: Ether + PCTPKT with an Uthernet II or a CoGS card.
@@ -57,11 +57,26 @@ writes, and there is no room for VGA's 64 KB at `A000`). The roadmap is in
 [`docs/GSOS_PORT.md`](docs/GSOS_PORT.md). Real hardware reports are
 welcome: see [Help wanted](#help-wanted-tests-on-a-real-pc-transporter).
 
-**First run on a real card** (5 December 2026): PCT.GS boots MS-DOS on a
-real PC Transporter (slot 6) in a IIgs with an AppleSqueezer. Getting
-there took three fixes that no emulator could show: NEWVIDEO's bank latch
-bit, finding the card exactly as AEPC does, and starting the card's DRAM
-refresh (its PIT counter 1).
+**First run on a real card** (5 December 2026): a real PC Transporter
+(slot 6) in a IIgs with an AppleSqueezer v1 (2.8 MHz, 13 MB).
+
+| Works on the real card | Notes |
+|---|---|
+| Start-up, MS-DOS 5 from C: | three fixes no emulator could show: NEWVIDEO's bank latch bit, finding the card exactly as AEPC does, starting the card's DRAM refresh (its PIT counter 1) |
+| Drive D: (`DISK2`) | |
+| EMS, 11 MB with `EMS AUTO` | `EMSTEST` 688 pages, 0 bad; `EMS4TEST` all OK. The page frame moved to `9000` (the card has no RAM at `A000`), and the page count now comes through ports 2AA-2AB (2AC-2AD read `FF`) |
+| Coloured text, composite colours (`COLTEST`) | as in the emulator |
+| Windows 3.0 | runs, with the open problems below |
+
+Open problems on the real card:
+
+- **Windows draws windows and menus very slowly.** At 2.8 MHz copying the
+  PC's 16 KB screen to the Super Hi-Res screen takes most of the IIgs's
+  time, so the V30 waits longer for its ports.
+- **The mouse** is still a little slow, and a double click is not always
+  taken.
+- **Open Apple as Alt** does nothing in Windows yet (Open Apple alone,
+  Open Apple-F). Option + key is the Alt that works.
 
 ## Quick start
 
