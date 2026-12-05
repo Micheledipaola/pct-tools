@@ -48,9 +48,10 @@ included) and serves everything the PC asks for through GS/OS:
   printer, COM1, EMS, composite colours; save, restart the PC, quit.
 
 Not yet: physical floppy drives, sound beyond the speaker's clicks, a
-window on the Finder's desktop. The roadmap is in
+window on the Finder's desktop, EGA/VGA (the card cannot trap memory
+writes, and there is no room for VGA's 64 KB at `A000`). The roadmap is in
 [`docs/GSOS_PORT.md`](docs/GSOS_PORT.md). Real hardware reports are
-welcome.
+welcome: see [Help wanted](#help-wanted-tests-on-a-real-pc-transporter).
 
 ## Quick start
 
@@ -86,6 +87,47 @@ settings), then `DEVICE=C:\PCTEMS.SYS` in the PC's `CONFIG.SYS`.
 4. In DOS, run `PCTPKT`, then mTCP's `DHCP`, `PING`, `FTP`, `HTGET`, and so on.
 
 Each folder's README has the details and the limits.
+
+## Help wanted: tests on a real PC Transporter
+
+Everything here was developed in an emulator. Some things can only be
+answered by a real card. If you have one, these tests take a few minutes;
+please report what you see in the
+[Issues](https://github.com/Micheledipaola/pct-tools/issues) (a photo of
+the screen is fine), with your card's RAM size and your IIgs (ROM 01 or 3,
+accelerator, memory).
+
+### 1. Which memory does the V30 see above 640 KB?
+
+This decides whether EMS's page frame (`A000`) is safe on every card and
+whether a Hercules (720 × 348) mode is possible (it would need RAM at
+`B000`). It works under AE's own `AEPC.SYSTEM` as well as PCT.GS. It
+writes into memory that AE's software may use, so restart the PC
+afterwards.
+
+1. Start MS-DOS on the card as usual.
+2. Type `debug` and press Return.
+3. `d a000:0 l 40` and note what it shows. Bytes other than all `FF` mean
+   the V30 sees RAM at `A000`.
+4. `e b000:0 11 22 33 44`
+5. `d b000:0 l 10`: the first four bytes should read `11 22 33 44`.
+6. Look at the top left corner of the screen. If characters changed after
+   step 4, `B000` is only a mirror of the CGA's video memory, not RAM of
+   its own.
+7. `e b400:0 55 66`, then `d b400:0 l 4`: it should show `55 66`.
+8. `q` to leave DEBUG, then restart the PC.
+
+### 2. PCT.GS on your IIgs
+
+1. Start PCT.GS (see Quick start). Note the line `This IIgs: CPU about ...
+   MHz, ...K of RAM` on the start-up screen (also in Open Apple-Esc, `A`),
+   with and without an accelerator, and the AppleSqueezer line if you have
+   one.
+2. With `EMS 1024` (or `EMS AUTO`) in `PCT.CONFIG` and
+   `DEVICE=C:\PCTEMS.SYS` in `CONFIG.SYS`: run `mem`, then `ems\EMSTEST`
+   and `ems\EMS4TEST` (from `ems/`). Both should end with OK.
+3. Copy `gsos/test/COLTEST.COM` to the PC and run it: coloured text, then
+   (a key) the 16 composite colours, then (a key) back to DOS.
 
 ## Building
 

@@ -441,7 +441,7 @@ checksums and a lower rate. This must be measured on real hardware early
 | 7.6 | Second-level video: coloured 80-column text (a palette per text row), blinking, CGA composite 16 colours | **done** |
 | 7.7 | Speed and memory: CPU speed measured, memory from the Memory Manager; screen refresh by speed, `EMS AUTO` | **done** |
 | 7.7b | AppleSqueezer recognised (board, core, HDMI modes); GS Turbo HDMI modes for the PC's screen (plan above) | recognition **done**; modes need a Turbo to test |
-| 7.8 | Higher resolutions through a "virtual video card": a frame buffer in PC RAM read by PCT.GS, a PC-side driver for Windows 3.0, GEM and BGI, shown with AppleSqueezer modes or a scrolling view; 6845 tricks interpreted | |
+| 7.8 | A video card of its own for the PC: EGA/VGA is not possible (the card traps ports, not memory writes; VGA needs 64 KB at `A000`, where the BIOS and EMS's frame are). Hercules (720 × 348 mono, 32 KB at `B000`) and MDA text are, if the V30 has RAM at `B0000-B7FFF`: MAME's notes say the 768 KB span `0-BFFFF`, but its code treats the `B` segment as the CGA's 16 KB mirrored. Waiting for the DEBUG test in the README on a real card | waiting |
 | 7.9 | PC speaker on the Ensoniq: a real tone for PIT channel 2 | |
 | 7.10 | The PC in a desktop window (NDA), next to the Finder | |
 | 7.11 | HFS test of the shared folders (with HFS.FST) | |
