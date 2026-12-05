@@ -186,6 +186,26 @@ RAM disk and back, the same bytes), `ems/EMSTEST.COM` (every page through
 every window) and `ems/EMS4TEST.COM` (the 4.0 functions). Under AEPC,
 PCTEMS says PCT.GS is not running and installs nothing.
 
+**This IIgs: speed and memory (7.7)**: at start-up PCT.GS measures the
+CPU: a loop of known length is counted over 4 frames of vertical blanking
+(`$C019` bit 7 changes twice a frame), interrupts off. That works the same
+on a stock IIgs, a ZipGS, a TransWarp GS or an AppleSqueezer, at whatever
+speed they are set (EmuBuddy: 2.8 MHz reads 2.8, its 16 MHz ZipGS mode
+15.9). The Memory Manager gives the total and free memory. The start-up
+screen and the About page show it ("This IIgs: CPU about 2.8 MHz, 8320K of
+RAM (7962K free)"). What changes with it:
+
+- the PC's screen is redrawn every 6 ticks below 4 MHz, every 3 (text) or
+  4 (graphics) up to 10 MHz, every 2 or 3 above;
+- `EMS AUTO` (also in the settings, key 8) takes half of the free memory
+  beyond 1 MB, at most 8 MB, in 64 KB steps (3456K on an 8 MB IIgs).
+
+**AppleSqueezer GS Turbo modes (7.7, waiting)**: the Turbo (core 27) adds
+640×400 and 640×480 on its HDMI output only, working on the Turbo's own
+memory. Their registers are in the AppleSqueezer Programmer's Guide, which
+is not public on the web. They could give 80×25 text with an 8×16 font and
+the higher resolutions of 7.8. Needs the guide and a Turbo to test on.
+
 **Disk images flushed after writes (7.5)**: PCT.GS keeps the hard disk
 and floppy images open. When a write goes to a part of a sparse image
 that was never written, ProDOS adds blocks, and GS/OS keeps the new index
@@ -378,7 +398,8 @@ checksums and a lower rate. This must be measured on real hardware early
 | 7.4 | Shared folders without PRODRIVE's limits: `SET_MARK`, `SET_EOF`, `RENAME`, folders (DOS names stay 8.3) | **done** |
 | 7.5 | EMS in IIgs memory: `PCTEMS.SYS` (LIM 4.0), the page frame in card RAM 9C000-ABFFF, pages copied in and out by PCT.GS | **done** |
 | 7.6 | Second-level video: coloured 80-column text (a palette per text row), blinking, CGA composite 16 colours | **done** |
-| 7.7 | Speed and memory tiers: detect accelerators and extra RAM, turn the extras on only where they fit; AppleSqueezer 640×400/480 modes | |
+| 7.7 | Speed and memory: CPU speed measured, memory from the Memory Manager; screen refresh by speed, `EMS AUTO` | **done** |
+| 7.7b | AppleSqueezer GS Turbo 640×400/480 (HDMI): needs the Programmer's Guide and a Turbo | waiting |
 | 7.8 | Higher resolutions through a "virtual video card": a frame buffer in PC RAM read by PCT.GS, a PC-side driver for Windows 3.0, GEM and BGI, shown with AppleSqueezer modes or a scrolling view; 6845 tricks interpreted | |
 | 7.9 | PC speaker on the Ensoniq: a real tone for PIT channel 2 | |
 | 7.10 | The PC in a desktop window (NDA), next to the Finder | |

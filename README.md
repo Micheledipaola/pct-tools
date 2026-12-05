@@ -39,7 +39,10 @@ included) and serves everything the PC asks for through GS/OS:
 - **Printer** (to a file or the printer port) and **COM1** on an IIgs
   serial port.
 - **EMS**: up to 8 MB of expanded memory in the IIgs's RAM with
-  `PCTEMS.SYS`.
+  `PCTEMS.SYS` (`EMS AUTO` takes half of the free memory).
+- **Accelerators**: the CPU's speed is measured at start-up (stock,
+  ZipGS, TransWarp GS, AppleSqueezer); a faster IIgs redraws the PC's
+  screen more often.
 - **Settings panel** (Open Apple-Esc): disk, floppies, network, speaker,
   printer, COM1, EMS, composite colours; save, restart the PC, quit.
 

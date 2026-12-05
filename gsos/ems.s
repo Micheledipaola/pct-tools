@@ -400,7 +400,10 @@ emsinit  lda #$FFFF
          lsr
          sta ems_dk
          lda ems_kb
-         lsr
+         cmp #$FFFF             ; EMS AUTO: from the free memory
+         bne :k
+         jsr emsauto
+:k       lsr
          lsr
          lsr
          lsr

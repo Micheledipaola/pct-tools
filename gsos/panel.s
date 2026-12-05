@@ -222,18 +222,18 @@ pndo     stz pn_close
          lda #m_pncom
          sta pn_msg
          rts
-:ems     ldx #0                 ; off, 512K, 1M, 2M, 4M, off...
+:ems     ldx #0                 ; off, auto, 512K, 1M, 2M, 4M, off...
 :em1     lda emssteps,x
          cmp ems_kb
          beq :em2
          inx
          inx
-         cpx #10
+         cpx #12
          bcc :em1
-         ldx #8                 ; another value: back to off
+         ldx #10                ; another value: back to off
 :em2     inx
          inx
-         cpx #10
+         cpx #12
          bcc :em3
          ldx #0
 :em3     lda emssteps,x
@@ -525,6 +525,9 @@ pnbuild  ldy #0                 ; clear: grey spaces
          ldx #m_pnoff           ; 8: EMS (from the next start)
          lda ems_kb
          beq :v8
+         ldx #m_pnauto8
+         cmp #$FFFF
+         beq :v8
          jsr emsdec
          ldx #ems_s
 :v8      ldy #12*PNROWB+80
@@ -598,8 +601,11 @@ pnabout  lda #$0F
          ldx #m_ab9
          ldy #13*PNROWB+8
          jsr pnstr
+         ldx #hw_s
+         ldy #15*PNROWB+8
+         jsr pnstr
          ldx #m_ab10
-         ldy #16*PNROWB+8
+         ldy #17*PNROWB+8
          jsr pnstr
          rts
 
@@ -803,7 +809,12 @@ cfgsave  ldx #0                 ; the text, in the 32 KB buffer after the
          ldx #kw_off
          jsr cfputs
          bra :ke2
-:ke      jsr cfdec
+:ke      cmp #$FFFF
+         bne :ke1
+         ldx #kw_auto
+         jsr cfputs
+         bra :ke2
+:ke1     jsr cfdec
          lda ems_low
          beq :ke2
          lda #' '
@@ -951,11 +962,12 @@ m_pn6    asc '6   Floppy A: image (FLOPPYA)',00
 m_pn7    asc '7   Floppy B: image (FLOPPYB)',00
 m_pn8    asc '8   EMS memory in the IIgs (EMS)',00
 m_pn9    asc '9   CGA composite colours (COMPOSITE)',00
+m_pnauto8 asc 'auto',00
 m_pnauto asc 'auto (640 x 200 with colour burst)',00
 m_pnnow  asc '(now ',00
 m_pnrp   asc ')',00
 m_pnems  asc 'Save, then start PCT.GS again: the EMS size changes then.',00
-emssteps dw 0,512,1024,2048,4096
+emssteps dw 0,$FFFF,512,1024,2048,4096
 m_pnfl   asc 'Floppy changed. Another size (360K/720K): restart the PC (R).',00
 m_pnfile asc 'file ',00
 m_pnpp   asc 'printer port',00

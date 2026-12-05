@@ -101,6 +101,7 @@ start    phk
 * -- settings, shared folders, network --
          jsr cfgread
          jsr fdinit
+         jsr hwprobe
          jsr emsinit
          lda eth_slot
          beq :noeth
@@ -1886,10 +1887,16 @@ screenupd pha
          rts
 :init    jsr shrinit
          inc shr_on
-:on      lda tnow
+:on      ldx tint_t             ; every tint_t (text) or tint_g ticks
+         lda smode
+         cmp #2
+         bcc :ti
+         ldx tint_g
+:ti      stx ctmp
+         lda tnow
          sec
          sbc tlast
-         cmp #6
+         cmp ctmp
          bcs :go
          rts
 :go      lda tnow
@@ -2331,6 +2338,7 @@ crow     dw 0
  put font.s
  put cga320.s
  put text16.s
+ put hw.s
  put ctabs.s
 
 * ---------------- hard disk ----------------

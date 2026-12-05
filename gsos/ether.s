@@ -174,8 +174,16 @@ cfparse  sep #$20
          lda #2
          sta comp_on
 :sk2     jmp :skip
-:ems     jsr cfsp               ; EMS n (KB) [LOW] / EMS OFF
-         jsr cfnum
+:ems     jsr cfsp               ; EMS n (KB) [LOW] / EMS AUTO / EMS OFF
+         ldx #kw_auto-kwtab
+         jsr cfkw
+         bcc :emn
+         rep #$20
+         lda #$FFFF
+         sta ems_kb
+         sep #$20
+         jmp :skip
+:emn     jsr cfnum
          rep #$20
          lda cf_num
          sta ems_kb
