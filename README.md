@@ -126,7 +126,9 @@ C: (step 2).
    (Open Apple-Esc): line 7, *Floppy B: image*, must be
    `/PCT.GS/DOSTOOLS.720`.
 2. `copy b:*.* c:\`
-3. **Shared folders**: `prodrive /PCT.GS E:` makes the GS/OS volume
+3. **Shared folders**: first add `LASTDRIVE=Z` to `C:\CONFIG.SYS` and
+   restart (without it DOS stops at the last real drive and PRODRIVE
+   fails). Then `prodrive /PCT.GS E:` makes the GS/OS volume
    `/PCT.GS` drive E: (`prodrive /VOLUME/FOLDER E:` for a folder). Then
    `dir e:`.
 4. **EMS**: `edit c:\config.sys`, add the line `DEVICE=D:\PCTEMS.SYS`

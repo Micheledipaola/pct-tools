@@ -6,6 +6,10 @@ directory:
 
     PRODRIVE /VOLUME/DIR [X:] [/Q]
 
+DOS must allow the drive letter: put `LASTDRIVE=Z` in `CONFIG.SYS`
+(without it DOS stops at the last real drive, and PRODRIVE cannot take
+E: or later).
+
 `PRODRIVE` alone shows what it is and how to use it, `PRODRIVE /?` the
 help with the limits listed below. The limits are also shown when it
 installs, unless `/Q` is given.
