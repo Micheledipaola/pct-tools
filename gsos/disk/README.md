@@ -1,4 +1,4 @@
-**Ready to use:** [`PCT.GS-0.5-32MB.zip`](PCT.GS-0.5-32MB.zip) holds the 32 MB volume (PCT.GS 0.5, GS/OS 6.0.1) and its README.TXT. Drive B: is `DOSTOOLS.720`, a floppy image with PRODRIVE, PCTEMS, PCTPKT and the tests (`COPY B:*.* C:\` in DOS). Drive D: is `MSDOSVOL2`, an empty, formatted 16 MB disk (`DISK2` in PCT.CONFIG). Copy your own `AEPCBIOS` to `/PCT.GS/SYSTEM/AEPCBIOS` before the first start.
+**Ready to use:** [`PCT.GS-0.5-32MB.zip`](PCT.GS-0.5-32MB.zip) holds the 32 MB volume (PCT.GS 0.5, GS/OS 6.0.1) and its README.TXT. Drive B: is `DOSTOOLS.720`, a floppy image with PRODRIVE, PCTEMS, PCTPKT and the tests (`COPY B:*.* C:\` in DOS). Drive D: is `MSDOSVOL2`, a formatted 16 MB disk with the DOS tools (`DISK2` in PCT.CONFIG). Copy your own `AEPCBIOS` to `/PCT.GS/SYSTEM/AEPCBIOS` before the first start.
 
 # PCT.GS boot volume
 

@@ -80,16 +80,19 @@ refresh (its PIT counter 1).
    BIN, 8 KB). Without it PCT.GS stops at start-up and says where it looks.
 3. Copy your `MSDOSVOL` (the PC's hard disk made by AEPC) to `/PCT.GS/`,
    or write its path on the `DISK` line of `/PCT.GS/SYSTEM/PCT.CONFIG`.
-   Drive D: is `/PCT.GS/MSDOSVOL2`, an empty, formatted 16 MB disk (the
-   `DISK2` line; put a `#` in front of it for no D:).
+   Drive D: is `/PCT.GS/MSDOSVOL2`, a formatted 16 MB disk with the DOS
+   tools already on it (the `DISK2` line; put a `#` in front of it for no
+   D:). For EMS, add `DEVICE=D:\PCTEMS.SYS` to `C:\CONFIG.SYS` once.
 4. Start the IIgs from the volume. Settings: Open Apple-Esc.
 5. Copy the DOS tools from drive B: to C: (see below).
 
 **The DOS tools (drive B:)**
 
-Drive B: is `DOSTOOLS.720`, a 720K floppy image on the volume (the
-`FLOPPYB` line of `PCT.CONFIG`). Your C: is your own `MSDOSVOL`, so
-PCT.GS does not put anything there: copy the tools yourself.
+The tools are already on drive D: (`MSDOSVOL2`), and on drive B:
+(`DOSTOOLS.720`, a 720K floppy image; the `FLOPPYB` line of
+`PCT.CONFIG`). Your C: is your own `MSDOSVOL`, so PCT.GS does not put
+anything there: run them from D: (`d:`, then `emstest`), or copy them to
+C: (step 2).
 
 | File | What it does |
 |---|---|
@@ -107,7 +110,8 @@ PCT.GS does not put anything there: copy the tools yourself.
 3. **Shared folders**: `prodrive /PCT.GS E:` makes the GS/OS volume
    `/PCT.GS` drive E: (`prodrive /VOLUME/FOLDER E:` for a folder). Then
    `dir e:`.
-4. **EMS**: `edit c:\config.sys`, add the line `DEVICE=C:\PCTEMS.SYS`,
+4. **EMS**: `edit c:\config.sys`, add the line `DEVICE=D:\PCTEMS.SYS`
+   (or `C:\PCTEMS.SYS` if you copied it),
    save. Then Open Apple-Esc, key `8` until it shows `auto` (or a size),
    `S` (save), `Q` (quit), and start PCT.GS again. In DOS, `mem` lists the
    EMS memory; `emstest` and `ems4test` should end with OK.
