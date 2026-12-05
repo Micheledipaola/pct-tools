@@ -34,9 +34,9 @@ included) and serves everything the PC asks for through GS/OS:
   monitors.
 - **Keyboard and mouse** (a Mouse Systems mouse on COM2, read straight
   from the ADB hardware), the IIgs clock for DOS, card interrupts through
-  GS/OS. Open Apple + 1 ... 0 = F1 ... F10; Option + key = Alt + key
-  (Open Apple + key and Open Apple alone as Alt: not working yet on a real
-  IIgs).
+  GS/OS. Open Apple + 1 ... 0 = F1 ... F10; Open Apple or Option + another
+  key = Alt + key; Open Apple or Option pressed and let go alone = Alt
+  (Windows: the menu bar).
 - **Shared folders**: PRODRIVE on any GS/OS volume, including names that
   are not valid in ProDOS.
 - **Network**: Ether + PCTPKT with an Uthernet II or a CoGS card.
@@ -70,13 +70,17 @@ welcome: see [Help wanted](#help-wanted-tests-on-a-real-pc-transporter).
 
 Open problems on the real card:
 
-- **Windows draws windows and menus very slowly.** At 2.8 MHz copying the
-  PC's 16 KB screen to the Super Hi-Res screen takes most of the IIgs's
-  time, so the V30 waits longer for its ports.
-- **The mouse** is still a little slow, and a double click is not always
-  taken.
-- **Open Apple as Alt** does nothing in Windows yet (Open Apple alone,
-  Open Apple-F). Option + key is the Alt that works.
+- **Windows draws windows and menus slowly.** At 2.8 MHz copying the PC's
+  16 KB screen to the Super Hi-Res screen takes about 0.3 s. Since 5
+  December the PC is served between pieces of the copy, which helped.
+- **The mouse** is still a little slow (double clicks now work).
+- **Alt in Windows**: fixed on 5 December 2026, to be checked on the real
+  card. The scan codes now also go to port 60, where Windows's
+  `KEYBOARD.DRV` reads them (AE's BIOS reads port 64), and Alt+F no longer
+  sends an extra lone Alt that closed the menu again.
+- **The mouse pointer and menu bars** sometimes look broken for a moment
+  while they move: the screen is copied while the PC draws on it; the next
+  redraw puts it right.
 
 ## Quick start
 

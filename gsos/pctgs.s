@@ -1941,9 +1941,13 @@ keyin    sep #$30
          mx %11
 :key     and #$7F
          sta k_asc
-         stz tap_arm            ; a key: no lone Alt
          ldal $00C025           ; modifiers: 0 shift, 1 control, 6 Option,
          sta k_mod              ; 7 Open Apple
+         and #$C0               ; a key with Option or Open Apple down:
+         beq :nk                ; no lone Alt when they go up
+         lda #1
+         sta tap_kill
+:nk
          stal $00C010
          lda k_mod
          and #$82
@@ -2075,7 +2079,9 @@ modtap   sep #$20
 :up      lda tap_last           ; up: was it alone?
          beq :x
          lda tap_arm
-         beq :x
+         beq :xk
+         lda tap_kill
+         bne :xk
          stz tap_arm
          sep #$30
          mx %11
@@ -2088,6 +2094,10 @@ modtap   sep #$20
 :x       lda tap_now
          sta tap_last
          rts
+:xk      stz tap_arm            ; up after a key (Alt+F): nothing more
+         stz tap_kill
+         bra :x
+tap_kill dw 0
 tap_now  dw 0
 tap_last dw 0
 tap_arm  dw 0
@@ -2136,7 +2146,8 @@ kbdfeed  sep #$30
          jsr claim
          sep #$20
          lda k_code
-         stal DUALRAM+$64
+         stal DUALRAM+$64       ; AE's BIOS reads the scan code here,
+         stal DUALRAM+$60       ; Windows's KEYBOARD.DRV in port 60
          lda pic_irr
          ora #$02
          sta pic_irr
