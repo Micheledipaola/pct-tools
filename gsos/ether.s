@@ -480,7 +480,7 @@ cfname   strl '1:PCT.CONFIG'
 cfrp     dw 4
 cfr_ref  dw 0
 cfr_buf  adrl 0
-         adrl 1024
+         adrl 3072              ; up to 3 KB of settings and comments
 cfr_tr   adrl 0
 cfcp     dw 1
 cfc_ref  dw 0

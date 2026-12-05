@@ -374,11 +374,9 @@ emsinit  lda #$FFFF
          sta ems_map+4
          sta ems_map+6
          stz ems_n
-         lda #$9C00
-         ldx ems_low
-         beq :s
-         lda #$9000
-:s       sta ems_seg
+         lda #$9000             ; the page frame: 9000-9FFF, inside the
+:s       sta ems_seg            ; card's 640 KB (a real card has no RAM
+                                ; at A000; LOW is now the only way)
          asl                    ; linear address = segment * 16
          asl
          asl

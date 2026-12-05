@@ -10,14 +10,16 @@ RAM, up to 16 MB (an AppleSqueezer GS has 14 MB). `EMS AUTO` in
    example `EMS 1024`. Or open the settings in PCT.GS (Open Apple-Esc),
    press `8` until it shows the size you want, then `S` to save.
 2. Start PCT.GS again. Its start-up screen says
-   `EMS: 1024K in IIgs memory, page frame at $9C00`.
+   `EMS: 1024K in IIgs memory, page frame at $9000`.
 3. Copy `PCTEMS.SYS` to the PC's `C:\` and add to `CONFIG.SYS`:
    `DEVICE=C:\PCTEMS.SYS`
 4. Restart the PC. `MEM` shows the EMS memory.
 
-With EMS on, DOS has 624 KB instead of 640: the top 16 KB and the card
-RAM at `A0000-ABFFF` make the page frame (`9C00`). `EMS 1024 LOW` puts the
-frame at `9000` instead (DOS then has 576 KB).
+With EMS on, DOS has 576 KB instead of 640: the top 64 KB of the card's
+memory (`90000-9FFFF`) is the page frame (`9000`). A real PC Transporter
+has no RAM at `A0000` (reads give `FF`, writes are lost), so the frame
+cannot go above 640 KB. (Before 5 December 2026 the frame was at `9C00`,
+with three windows at `A000-ABFF`: that worked only in the emulator.)
 
 ## Speed
 

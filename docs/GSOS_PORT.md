@@ -155,11 +155,12 @@ under AEPC PRODRIVE 1.1 behaves as 1.0.
 KB, up to 16 MB, so an AppleSqueezer's 14 MB fit; also key 8 in the settings) PCT.GS takes n KB from the
 Memory Manager in 16 KB blocks, and `ems/PCTEMS.SYS` (in `CONFIG.SYS`)
 gives the PC LIM EMS 4.0 on them. The card has no memory to spare, so the
-page frame is card RAM the V30 already sees: `9C00` (the top 16 KB of the
-640 KB) and `A000-ABFF` below the BIOS, four 16 KB windows in a row. Once
-the BIOS has counted 640 KB, PCT.GS puts 624 KB in `40:13`, so DOS stays
-below the frame. `EMS n LOW` puts the frame at `9000-9FFF` instead (DOS
-then has 576 KB), for a card whose V30 would not see `A0000`.
+page frame is card RAM the V30 already sees: `9000-9FFF`, the top 64 KB of
+the 640 KB, four 16 KB windows in a row. Once the BIOS has counted 640 KB,
+PCT.GS puts 576 KB in `40:13`, so DOS stays below the frame. (The first
+version used `9C00` and `A000-ABFF`; a DEBUG test on a real card showed
+that `A0000` is not RAM there: reads give `FF` and writes are lost. `LOW`
+in the `EMS` line is still accepted, and changes nothing.)
 
 Mapping a page copies the window's old page back to the IIgs and the new
 one in, through `$CF03`: about 0.15 s a page on a 2.8 MHz IIgs (the slot
@@ -437,7 +438,7 @@ checksums and a lower rate. This must be measured on real hardware early
 | 7.3 | Floppy drives A: and B: on image files, swapped from the panel (Apple drives and AE's TransDrive: not planned, they need AE's own disk format or the card's ISM) | **done** |
 | 7.3b | Floppy drive types from the images (360K / 720K), so FORMAT makes 720K | **done** |
 | 7.4 | Shared folders without PRODRIVE's limits: `SET_MARK`, `SET_EOF`, `RENAME`, folders (DOS names stay 8.3) | **done** |
-| 7.5 | EMS in IIgs memory: `PCTEMS.SYS` (LIM 4.0), the page frame in card RAM 9C000-ABFFF, pages copied in and out by PCT.GS | **done** |
+| 7.5 | EMS in IIgs memory: `PCTEMS.SYS` (LIM 4.0), the page frame in card RAM 90000-9FFFF, pages copied in and out by PCT.GS | **done** |
 | 7.6 | Second-level video: coloured 80-column text (a palette per text row), blinking, CGA composite 16 colours | **done** |
 | 7.7 | Speed and memory: CPU speed measured, memory from the Memory Manager; screen refresh by speed, `EMS AUTO` | **done** |
 | 7.7b | AppleSqueezer recognised (board, core, HDMI modes); GS Turbo HDMI modes for the PC's screen (plan above) | recognition **done**; modes need a Turbo to test |

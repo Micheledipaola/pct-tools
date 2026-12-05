@@ -142,9 +142,10 @@ accelerator, memory).
 
 ### 1. Which memory does the V30 see above 640 KB?
 
-This decides whether EMS's page frame (`A000`) is safe on every card and
-whether a Hercules (720 × 348) mode is possible (it would need RAM at
-`B000`). It works under AE's own `AEPC.SYSTEM` as well as PCT.GS. It
+First answer (5 December 2026, one card): `A000` is **not** RAM, so the
+EMS page frame moved to `9000`. Still open: whether a Hercules (720 × 348)
+mode is possible (it would need RAM at `B000`, steps 4-7), and whether
+other cards behave the same. It works under AE's own `AEPC.SYSTEM` as well as PCT.GS. It
 writes into memory that AE's software may use, so restart the PC
 afterwards.
 
