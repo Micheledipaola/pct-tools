@@ -2475,12 +2475,35 @@ scrread  sta slen
          bne :l
          rep #$20
          plp
+         jsr idlepoll           ; the PC goes on between the blocks
          lda coff
          clc
          adc #512
          sta coff
          cmp slen
          bcc :sect
+         rts
+
+* while the screen is copied and drawn: serve the V30's port accesses,
+* flip the CGA retrace bits, read the mouse and pass on the interrupts.
+* At 2.8 MHz a full graphics redraw takes about 0.3 s; without this the
+* V30 waited all that time (Windows drew very slowly).
+idlepoll php
+         rep #$30
+         pha
+         phx
+         phy
+         jsr service
+         jsr cgaretrace
+         sei
+         jsr kbdfeed
+         jsr mousepoll
+         jsr picdeliver
+         rep #$30
+         ply
+         plx
+         pla
+         plp
          rts
 
 * cursor from the BIOS data area (0040:0050, column and row); when it
@@ -2606,7 +2629,12 @@ drawgfx  stz gy
          sty gsrc
          bra :n
 :o       sty gsrco
-:n       inc gy
+:n       lda gy                 ; every 4 lines: the PC goes on
+         and #$0003
+         cmp #$0003
+         bne :n2
+         jsr idlepoll
+:n2      inc gy
          lda gy
          cmp #200
          bcs *+5
