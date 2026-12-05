@@ -83,10 +83,40 @@ refresh (its PIT counter 1).
    Drive D: is `/PCT.GS/MSDOSVOL2`, an empty, formatted 16 MB disk (the
    `DISK2` line; put a `#` in front of it for no D:).
 4. Start the IIgs from the volume. Settings: Open Apple-Esc.
-5. Drive B: is a floppy image with the DOS tools and tests: `COPY B:*.* C:\`.
+5. Copy the DOS tools from drive B: to C: (see below).
 
-**EMS under PCT.GS**: `EMS 1024` in `PCT.CONFIG` (or key 8 in the
-settings), then `DEVICE=C:\PCTEMS.SYS` in the PC's `CONFIG.SYS`.
+**The DOS tools (drive B:)**
+
+Drive B: is `DOSTOOLS.720`, a 720K floppy image on the volume (the
+`FLOPPYB` line of `PCT.CONFIG`). Your C: is your own `MSDOSVOL`, so
+PCT.GS does not put anything there: copy the tools yourself.
+
+| File | What it does |
+|---|---|
+| `PRODRIVE.COM` | a GS/OS folder (or volume) as a DOS drive |
+| `PCTEMS.SYS` | EMS driver (LIM 4.0) for the memory PCT.GS gives the PC |
+| `PCTPKT.COM` | packet driver for the network (Ether), for mTCP |
+| `EMSTEST.COM`, `EMS4TEST.COM` | EMS tests |
+| `COLTEST.COM` | coloured text and composite colours test |
+| `README.TXT` | the same in short |
+
+1. In DOS: `dir b:`. If it answers with an error, open the settings
+   (Open Apple-Esc): line 7, *Floppy B: image*, must be
+   `/PCT.GS/DOSTOOLS.720`.
+2. `copy b:*.* c:\`
+3. **Shared folders**: `prodrive /PCT.GS E:` makes the GS/OS volume
+   `/PCT.GS` drive E: (`prodrive /VOLUME/FOLDER E:` for a folder). Then
+   `dir e:`.
+4. **EMS**: `edit c:\config.sys`, add the line `DEVICE=C:\PCTEMS.SYS`,
+   save. Then Open Apple-Esc, key `8` until it shows `auto` (or a size),
+   `S` (save), `Q` (quit), and start PCT.GS again. In DOS, `mem` lists the
+   EMS memory; `emstest` and `ems4test` should end with OK.
+5. **Network**: `ETHER 4` (the network card's slot) in `PCT.CONFIG`, then
+   `pctpkt` and mTCP's programs (see below).
+6. **Colours**: `coltest`.
+
+The same files are in this repository: [`prodrive/`](prodrive/),
+[`ems/`](ems/), [`net/`](net/) and [`gsos/test/`](gsos/test/).
 
 **Network under PCT.GS**: put `ETHER 4` (the network card's slot) in
 `PCT.CONFIG` next to PCT.GS, then run `PCTPKT` and mTCP in DOS.
