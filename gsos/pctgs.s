@@ -1997,14 +1997,14 @@ scralloc pha                    ; result: handle
 :r       rts
 
 shrinit  sep #$20
-         ldal $00C029
-         sta oldvideo
          rep #$20
          lda #$FFFF
          sta smode              ; no mode yet: scrmode sets one up
          sta curidx
          sep #$20
-         lda #$C1               ; Super Hi-Res on
+         lda oldvideo           ; Super Hi-Res on, linear; the other
+         and #$1F               ; bits as GS/OS left them
+         ora #$C0
          stal $00C029
          rep #$20
          rts
@@ -2740,8 +2740,11 @@ hdcloseref dw 0
 * ---- text screen ----
 
 scrinit  sep #$20
+         ldal $00C029           ; NEWVIDEO, kept for the quit
+         sta oldvideo
+         and #$1F               ; Super Hi-Res off; bit 0 (bank latch)
+         stal $00C029           ; must stay as it is on a real IIgs
          lda #$00
-         stal $00C029           ; NEWVIDEO: Super Hi-Res off
          stal $00C00C           ; 40 columns
          stal $00C051           ; text
          stal $00C054           ; page 1
