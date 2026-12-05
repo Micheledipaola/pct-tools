@@ -69,6 +69,7 @@ start    phk
 :found   lda slot
          jsr puthex8
          jsr newline
+         jsr ramaepc            ; files on the card's RAM disk? ask first
 
 * -- reset the V30, clear the routing table --
          jsr cardreset
@@ -215,6 +216,59 @@ idle     ldx #m_anykey
          jsr v30halt
          GSOS $2029;quitp        ; QuitGS
          brk $00
+
+* RAMAEPC is AE's RAM disk in the card's memory (for ProDOS and GS/OS).
+* Starting the PC wipes that memory, so, as Eric Shepherd's RAMAEPC
+* Savior did for AEPC.SYSTEM, PCT.GS asks first when it holds files.
+ramaepc  GSOS $2010;rae_op      ; OpenGS :RAMAEPC
+         bcs :r                 ; not there
+         lda rae_ref
+         sta rae_dref
+         sta rae_cref
+         GSOS $201C;rae_dp      ; GetDirEntry, base 0: how many entries
+         php
+         GSOS $2014;rae_cp      ; CloseGS
+         plp
+         bcs :r
+         lda rae_num
+         beq :r
+         ldx #m_rae1
+         jsr puts
+         lda rae_num
+         jsr putdec
+         ldx #m_rae2
+         jsr puts
+:k       sep #$20
+         ldal $00C000
+         bpl :k
+         stal $00C010
+         rep #$20
+         and #$005F             ; upper case, no high bit
+         cmp #'Y'
+         beq :y
+         GSOS $2029;quitp       ; anything else: back to the Finder
+         brk $00
+:y       jsr newline
+:r       rts
+rae_op   dw 2
+rae_ref  dw 0
+         adrl rae_path
+rae_path dw 8
+         asc ':RAMAEPC'
+rae_dp   dw 7
+rae_dref dw 0
+         dw 0                   ; flags
+         dw 0                   ; base
+         dw 0                   ; displacement
+         adrl rae_name
+rae_num  dw 0                   ; entryNum: how many files
+         dw 0                   ; file type
+rae_name dw 36
+         ds 34
+rae_cp   dw 1
+rae_cref dw 0
+m_rae1   asc 'The RAM disk RAMAEPC, in the memory of the card, holds ',00
+m_rae2   asc ' file(s). Starting the PC erases it. Start anyway (Y/N)? ',00
 
 * ---- the card ----
 

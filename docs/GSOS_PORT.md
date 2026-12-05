@@ -203,6 +203,13 @@ RAM (7962K free)"). What changes with it:
   beyond 1 MB; at most 16 MB, in 64 KB steps. In EmuBuddy with 13.5 MB:
   11968K of EMS, `MEM` shows 12 MB, `EMSTEST` checks all 732 free pages.
 
+**RAMAEPC check**: RAMAEPC is AE's RAM disk in the card's memory, for
+ProDOS and GS/OS. Starting the PC wipes that memory, so, as Eric
+Shepherd's RAMAEPC Savior (1993, freeware) did for AEPC.SYSTEM, PCT.GS
+opens `:RAMAEPC` at start-up and, if it holds files, asks "Start anyway
+(Y/N)?"; anything but Y goes back to the Finder. (RAMAEPC Savior itself
+only asks ProDOS: it does not touch the card.)
+
 **AppleSqueezer (7.7)**: PCT.GS recognises one as its Programmer's Guide
 (rev. 1.2, November 2026) says: `$E2:000A` reads `$01` and the core
 version `$E2:000C` is neither `$00` nor `$FF` (8-bit reads only). Cores
