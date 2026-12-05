@@ -203,11 +203,42 @@ RAM (7962K free)"). What changes with it:
   beyond 1 MB; at most 16 MB, in 64 KB steps. In EmuBuddy with 13.5 MB:
   11968K of EMS, `MEM` shows 12 MB, `EMSTEST` checks all 732 free pages.
 
-**AppleSqueezer GS Turbo modes (7.7, waiting)**: the Turbo (core 27) adds
-640×400 and 640×480 on its HDMI output only, working on the Turbo's own
-memory. Their registers are in the AppleSqueezer Programmer's Guide, which
-is not public on the web. They could give 80×25 text with an 8×16 font and
-the higher resolutions of 7.8. Needs the guide and a Turbo to test on.
+**AppleSqueezer (7.7)**: PCT.GS recognises one as its Programmer's Guide
+(rev. 1.2, November 2026) says: `$E2:000A` reads `$01` and the core
+version `$E2:000C` is neither `$00` nor `$FF` (8-bit reads only). Cores
+1-9 are the v1, 10-24 the GS, 25 and up the GS Turbo, whose flags
+`$E2:000E` bit 3 say the core has the new HDMI screen modes (core 27).
+The About page and the start-up screen show it ("AppleSqueezer GS Turbo,
+core 27, HDMI screen modes."). No emulator has an AppleSqueezer, so in
+EmuBuddy it only shows that nothing is found (and nothing hangs).
+
+**Plan for the AppleSqueezer GS Turbo's screen modes (7.7b)**, from the
+guide and the GFXTEST source:
+
+- The modes are HDMI only: the IIgs's own monitor keeps showing `$E1`.
+  So it is an option (`HDMI ON` in `PCT.CONFIG`, a key in the settings),
+  never the default, and only when FLAGS bit 3 is set. `VMODE` goes back
+  to `$00` on quit and on Ctrl-Reset.
+- Text: `VMODE $02`, 640 × 400 with an SCB per line, in a 64 KB bank from
+  the Memory Manager (locked, fixed, attrNoCross, attrNoSpec). 80 × 25
+  with an 8 × 16 font (crisp, as on a VGA), palettes per row as in 7.6.
+  The picture is drawn into fast memory, not over the 1 MHz bus to `$E1`,
+  so the screen keeps up even with a busy PC.
+- CGA graphics: 320 × 200 as `VMODE $03` (a byte a pixel, one 256-colour
+  palette, no stripes on HDMI); 640 × 200 as `VMODE $01` in 640 mode;
+  composite colours as `VMODE $03` too.
+- 7.8 (the virtual video card): VGA's 320 × 200 × 256 (mode 13h) is
+  `VMODE $03` exactly, and 640 × 480 is `VMODE $06`; 16-colour EGA/VGA
+  modes would be `VMODE $03` at 320 or 640 lines in 640 mode (4 colours a
+  pixel, with SCB palettes as in 7.6).
+- Page flipping by `VBANK` (taken over at the next HDMI frame, `VSTAT`
+  bit 7), so a picture never tears; HDMI timing by `VSTAT`, not `$C019`.
+
+**Also from the guide**: the 224 MB behind the window in bank `$E3` could
+hold a cache of the PC's hard disk (or EMS beyond 16 MB), but nothing
+allocates that memory and the AppleSqueezer RAM disk uses it too: only
+with a main bank the user names. `$E5:0000` sets the speed (and cannot be
+read back); PCT.GS leaves it alone.
 
 **Disk images flushed after writes (7.5)**: PCT.GS keeps the hard disk
 and floppy images open. When a write goes to a part of a sparse image
@@ -402,7 +433,7 @@ checksums and a lower rate. This must be measured on real hardware early
 | 7.5 | EMS in IIgs memory: `PCTEMS.SYS` (LIM 4.0), the page frame in card RAM 9C000-ABFFF, pages copied in and out by PCT.GS | **done** |
 | 7.6 | Second-level video: coloured 80-column text (a palette per text row), blinking, CGA composite 16 colours | **done** |
 | 7.7 | Speed and memory: CPU speed measured, memory from the Memory Manager; screen refresh by speed, `EMS AUTO` | **done** |
-| 7.7b | AppleSqueezer GS Turbo 640×400/480 (HDMI): needs the Programmer's Guide and a Turbo | waiting |
+| 7.7b | AppleSqueezer recognised (board, core, HDMI modes); GS Turbo HDMI modes for the PC's screen (plan above) | recognition **done**; modes need a Turbo to test |
 | 7.8 | Higher resolutions through a "virtual video card": a frame buffer in PC RAM read by PCT.GS, a PC-side driver for Windows 3.0, GEM and BGI, shown with AppleSqueezer modes or a scrolling view; 6845 tricks interpreted | |
 | 7.9 | PC speaker on the Ensoniq: a real tone for PIT channel 2 | |
 | 7.10 | The PC in a desktop window (NDA), next to the Finder | |

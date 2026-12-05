@@ -43,7 +43,7 @@ included) and serves everything the PC asks for through GS/OS:
   free memory but 2 MB).
 - **Accelerators**: the CPU's speed is measured at start-up (stock,
   ZipGS, TransWarp GS, AppleSqueezer); a faster IIgs redraws the PC's
-  screen more often.
+  screen more often. An AppleSqueezer is recognised (board and core).
 - **Settings panel** (Open Apple-Esc): disk, floppies, network, speaker,
   printer, COM1, EMS, composite colours; save, restart the PC, quit.
 

@@ -604,8 +604,14 @@ pnabout  lda #$0F
          ldx #hw_s
          ldy #15*PNROWB+8
          jsr pnstr
+         lda hwx                ; the AppleSqueezer, if there is one
+         clc
+         adc #hw_s
+         tax
+         ldy #16*PNROWB+8
+         jsr pnstr
          ldx #m_ab10
-         ldy #17*PNROWB+8
+         ldy #18*PNROWB+8
          jsr pnstr
          rts
 

@@ -97,10 +97,45 @@ hwprobe  php
          sta hp_hi
          jsr kbytes
          sta hp_free
+         jsr asqprobe
          jsr hwtext
          ldx #hw_s
          jsr puts
          jsr newline
+         lda asq_core
+         beq :na
+         lda hwx
+         clc
+         adc #hw_s
+         tax
+         jsr puts
+         jsr newline
+:na      rts
+
+* AppleSqueezer? (its Programmer's Guide, rev. 1.2, sections 2, 3, 6):
+* $E2:000A reads $01 (flash interface idle) and $E2:000C, the core
+* version, is neither $00 nor $FF. Cores 1-9: v1, 10-24: GS, 25 and up:
+* GS Turbo, whose flags $E2:000E bit 3 says the HDMI screen modes are
+* there. 8-bit reads only; nothing else in banks $E2-$E5 is touched.
+asqprobe stz asq_core
+         stz asq_gfx
+         sep #$20
+         mx %10
+         ldal $E2000A
+         cmp #$01
+         bne :no
+         ldal $E2000C
+         beq :no
+         cmp #$FF
+         beq :no
+         sta asq_core
+         cmp #25
+         bcc :no
+         ldal $E2000E
+         and #$08
+         sta asq_gfx
+:no      rep #$20
+         mx %00
          rts
 
 * hp_hi:hp_lo bytes -> A = KB (high * 64 + low / 1024)
@@ -168,6 +203,44 @@ hwtext   ldx #0
          iny
          bra :g
 :h       lda #0
+         jsr hwc
+         stx hwx                ; the AppleSqueezer: a line of its own
+         lda asq_core           ; "AppleSqueezer GS Turbo, core 27, HDMI modes."
+         beq :z
+         ldy #0
+:i       lda m_hw5,y
+         and #$00FF
+         beq :j
+         jsr hwc
+         iny
+         bra :i
+:j       ldy #m_hwv1-m_hw6
+         lda asq_core
+         cmp #10
+         bcc :k
+         ldy #m_hwgs-m_hw6
+         cmp #25
+         bcc :k
+         ldy #m_hwtu-m_hw6
+:k       lda m_hw6,y
+         and #$00FF
+         beq :l
+         jsr hwc
+         iny
+         bra :k
+:l       lda asq_core
+         jsr hwdec
+         ldy #m_hwnm-m_hw6
+         lda asq_gfx
+         beq :m
+         ldy #m_hwhd-m_hw6
+:m       lda m_hw6,y
+         and #$00FF
+         beq :z
+         jsr hwc
+         iny
+         bra :m
+:z       lda #0
          jmp hwc
 
 * one character into hw_s at X
@@ -242,4 +315,14 @@ m_hw1    asc 'This IIgs: CPU about ',00
 m_hw2    asc ' MHz, ',00
 m_hw3    asc 'K of RAM (',00
 m_hw4    asc 'K free).',00
-hw_s     ds 64
+m_hw5    asc 'AppleSqueezer',00
+m_hw6
+m_hwv1   asc ' v1, core ',00
+m_hwgs   asc ' GS, core ',00
+m_hwtu   asc ' GS Turbo, core ',00
+m_hwnm   asc '.',00
+m_hwhd   asc ', HDMI screen modes.',00
+hwx      dw 0                   ; where the AppleSqueezer line starts
+asq_core dw 0                   ; AppleSqueezer core version, 0 none
+asq_gfx  dw 0                   ; $08: the GS Turbo's HDMI screen modes
+hw_s     ds 112
