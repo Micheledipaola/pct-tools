@@ -402,14 +402,21 @@ findcard php
 :yes     ldx slot
          lda #'+'
          sta fc_why,x
+         lda #$0B               ; as AEPC: card byte $0BDC00 = 0
+         stal $00CF05
+         lda #$DC
+         stal $00CF06
+         lda #0
+         stal WIN2
          rep #$30
          mx %00
          clc
          rts
          mx %11
 :no      dec slot
-         bne :next
-         rep #$30
+         beq :nf2
+         brl :next
+:nf2     rep #$30
          mx %00
          sec
          rts
@@ -482,6 +489,12 @@ cardreset php
          stal CTLCLR
          lda #$0C
          stal CTLSET
+         lda #$74               ; as AEPC: the card's PIT counter 1, mode 2,
+         stal PCXPIT+3          ; count 18 = the DRAM refresh (without it
+         lda #$12               ; the card's RAM forgets the BIOS; an
+         stal PCXPIT+1          ; emulator does not notice)
+         lda #$00
+         stal PCXPIT+1
          lda #$00               ; pointer = $0BF400
          stal PTR0
          lda #$F4
@@ -494,6 +507,20 @@ cardreset php
          stal PDATA
          dex
          bne :clr
+         lda #$00               ; as AEPC: the PC screen memory (card
+         stal PTR0              ; $0B0000, 32 KB) = space, attribute $0F
+         stal PTR1
+         lda #$0B
+         stal PTR2
+         ldy #$40
+:sc      lda #$20
+         stal PDATA
+         lda #$0F
+         stal PDATA
+         dex
+         bne :sc
+         dey
+         bne :sc
          rep #$30
          mx %00
          plp
@@ -2044,7 +2071,16 @@ screenupd pha
          pla
          lda shr_on
          bne :on
-         lda tnow               ; first two seconds: PCT.GS's messages
+         lda dbgon              ; debug: 15 s of a live status line
+         beq :n2
+         jsr dstat
+         lda tnow
+         sec
+         sbc tstart
+         cmp #900
+         bcs :init
+         rts
+:n2      lda tnow               ; first two seconds: PCT.GS's messages
          sec
          sbc tstart
          cmp #120
@@ -2922,6 +2958,48 @@ dpass    php
 :x       pla
          plp
          rts
+
+
+* debug status, last text row: accesses, last port, $CF32, $CF31
+dstat    lda row
+         pha
+         lda col
+         pha
+         lda #23
+         sta row
+         stz col
+         ldx #m_dst1
+         jsr puts
+         lda nacc
+         jsr puthex16
+         ldx #m_dst2
+         jsr puts
+         lda acc_port
+         jsr puthex16
+         ldx #m_dst3
+         jsr puts
+         jsr claim
+         sep #$20
+         ldal PWAIT
+         rep #$20
+         and #$00FF
+         jsr puthex8
+         ldx #m_dst4
+         jsr puts
+         sep #$20
+         ldal CTLSET
+         rep #$20
+         and #$00FF
+         jsr puthex8
+         pla
+         sta col
+         pla
+         sta row
+         rts
+m_dst1   asc 'acc ',00
+m_dst2   asc ' port ',00
+m_dst3   asc ' 32:',00
+m_dst4   asc ' 31:',00
 
 * ---- text screen ----
 
