@@ -171,12 +171,14 @@ copied back from the other window first; after that the two copies are
 separate.
 
 The driver talks to PCT.GS through ports 2A8-2AF: 2A9 the command (0-3
-map into window n, `$10` INFO, `$11` RESET, `$20-$23` empty window n
+map into window n, `$10` INFO, `$11` RESET, `$12` INFO2, `$20-$23` empty window n
 without copying back), 2AA/2AB the page, `OUT 2A8` runs it (only 2A8 is
 routed; the V30 waits). The copy runs in the main loop in 256-byte blocks
 with interrupts on between them; meanwhile the interrupt handler holds the
-access, as it does for the clock. INFO answers `P` `G`, the number of
-pages and the frame's segment.
+access, as it does for the clock. INFO answers `P` `G` in 2AA-2AB and the
+frame's segment in 2AE-2AF; INFO2 the number of pages in 2AA-2AB. (INFO
+also puts the count in 2AC-2AD, but on a real card the V30 reads `FF`
+there, so PCTEMS 1.0 since 5 December 2026 asks INFO2.)
 
 PCTEMS takes up to 1024 pages (16 MB); its resident part is about 4.6 KB
 plus 2 bytes a page. It has functions 40h-54h, 57h (move and exchange), 58h, 59h/01, 5Ah

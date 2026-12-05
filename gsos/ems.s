@@ -54,8 +54,23 @@ emsdo    lda ems_busy
          jsr emsmap
          bra :ack
 :n1      cmp #$10
-         bne :n2
+         bne :n12
          jsr emsinfo
+         bra :ack
+:n12     cmp #$12               ; INFO2: the page count in 2AA-2AB (on a
+         bne :n2                ; real card 2AC-2AD read FF)
+         php
+         sei
+         jsr claim
+         sep #$20
+         mx %10
+         lda ems_n
+         stal DUALRAM+$2AA
+         lda ems_n+1
+         stal DUALRAM+$2AB
+         rep #$20
+         mx %00
+         plp
          bra :ack
 :n2      cmp #$11
          bne :n3

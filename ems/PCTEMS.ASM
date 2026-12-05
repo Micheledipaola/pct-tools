@@ -18,8 +18,9 @@
 ; for programs.
 ;
 ; Ports (PCT.GS): 2A9 command (0-3 map into window n, 10h INFO, 11h RESET,
-; 20h-23h window n empty, no copy back), 2AA/2AB page (FFFF = none),
-; OUT 2A8 runs it. INFO answers 'P' 'G', pages, frame segment in 2AA-2AF.
+; 12h INFO2, 20h-23h window n empty, no copy back), 2AA/2AB page (FFFF =
+; none), OUT 2A8 runs it. INFO answers 'P' 'G' in 2AA-2AB and the frame
+; segment in 2AE-2AF; INFO2 the page count in 2AA-2AB.
 ;
 ; nasm -f bin -o PCTEMS.SYS PCTEMS.ASM
 
@@ -1115,12 +1116,6 @@ init:   push cx
         in al, dx
         cmp al, 'G'
         jne .nopc
-        mov dx, P_N
-        in al, dx
-        mov cl, al
-        inc dx
-        in al, dx
-        mov ch, al
         mov dx, P_SEG
         in al, dx
         mov ah, al
@@ -1128,6 +1123,17 @@ init:   push cx
         in al, dx
         xchg al, ah
         mov [frame], ax
+        mov dx, P_CMD                   ; INFO2: the page count in 2AA-2AB
+        mov al, 12h                     ; (on a real card 2AC-2AD read FF)
+        out dx, al
+        mov dx, P_GO
+        out dx, al
+        mov dx, P_LO
+        in al, dx
+        mov cl, al
+        inc dx
+        in al, dx
+        mov ch, al
         mov dx, m_noems
         jcxz .fail
         cmp cx, MAXP
