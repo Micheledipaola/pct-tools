@@ -100,7 +100,7 @@ Open problems on the real card:
 3. Copy your `MSDOSVOL` (the PC's hard disk made by AEPC) to `/PCT.GS/`,
    or write its path on the `DISK` line of `/PCT.GS/SYSTEM/PCT.CONFIG`.
    Drive D: is `/PCT.GS/MSDOSVOL2`, a formatted 16 MB disk with the DOS
-   tools already on it (the `DISK2` line; put a `#` in front of it for no
+   tools and mTCP already on it (the `DISK2` line; put a `#` in front of it for no
    D:). For EMS, add `DEVICE=D:\PCTEMS.SYS` to `C:\CONFIG.SYS` once.
 4. Start the IIgs from the volume. Settings: Open Apple-Esc.
 5. Copy the DOS tools from drive B: to C: (see below).
@@ -128,16 +128,22 @@ C: (step 2).
 2. `copy b:*.* c:\`
 3. **Shared folders**: first add `LASTDRIVE=Z` to `C:\CONFIG.SYS` and
    restart (without it DOS stops at the last real drive and PRODRIVE
-   fails). Then `prodrive /PCT.GS E:` makes the GS/OS volume
-   `/PCT.GS` drive E: (`prodrive /VOLUME/FOLDER E:` for a folder). Then
-   `dir e:`.
+   fails). The volume has a folder for this, `/PCT.GS/SHARED`:
+   `prodrive /PCT.GS/SHARED E:` makes it drive E: (any GS/OS folder or
+   volume works the same way). Then `dir e:`. Files saved there from DOS
+   are files of that GS/OS folder; text files are converted both ways
+   (tested on a real card: a file saved with EDIT opens in Teach).
 4. **EMS**: `edit c:\config.sys`, add the line `DEVICE=D:\PCTEMS.SYS`
    (or `C:\PCTEMS.SYS` if you copied it),
    save. Then Open Apple-Esc, key `8` until it shows `auto` (or a size),
    `S` (save), `Q` (quit), and start PCT.GS again. In DOS, `mem` lists the
    EMS memory; `emstest` and `ems4test` should end with OK.
-5. **Network**: `ETHER 4` (the network card's slot) in `PCT.CONFIG`, then
-   `pctpkt` and mTCP's programs (see below).
+5. **Network**: put the network card's slot in `PCT.CONFIG` (`ETHER 4`,
+   or key 2 in the settings), restart, then `d:\net` loads PCTPKT and
+   gets an address with DHCP. mTCP's programs are in `D:\MTCP` (`PING`,
+   `HTGET`, `TELNET`, `FTP`, `SNTP`, `PKTTOOL`): `ping www.brutman.com`.
+   mTCP is Michael Brutman's, GNU GPL v3 (`D:\MTCP\COPYING.TXT`;
+   source at http://www.brutman.com/mTCP/).
 6. **Colours**: `coltest`.
 
 The same files are in this repository: [`prodrive/`](prodrive/),
