@@ -123,6 +123,10 @@ cfparse  sep #$20
          jsr cfkw
          bcc *+5
          jmp :eth
+         ldx #kw_disk2-kwtab    ; DISK2 before DISK
+         jsr cfkw
+         bcc *+5
+         jmp :disk2
          ldx #kw_disk-kwtab
          jsr cfkw
          bcc *+5
@@ -298,20 +302,24 @@ cfparse  sep #$20
          lda [4],y
          jsr upper
          cmp #'O'
-         bne :skip
+         beq *+5
+         jmp :skip
          iny
          cpy cf_len
-         bcs :done
+         bcc *+5
+         jmp :done
          lda [4],y
          jsr upper
          cmp #'F'
-         bne :skip
+         beq *+5
+         jmp :skip
          lda #1
          sta spk_off
-         bra :skip
+         brl :skip
 :eth     jsr cfsp
          cpy cf_len
-         bcs :done
+         bcc *+5
+         jmp :done
          lda [4],y
          cmp #'1'
          bcc :skip
@@ -342,6 +350,29 @@ cfparse  sep #$20
          dex
          bra :dd
 :ds      stx hdname
+         bra :skip
+:disk2   jsr cfsp
+         ldx #0
+:d2c     cpy cf_len
+         bcs :d2d
+         lda [4],y
+         cmp #13
+         beq :d2d
+         cmp #10
+         beq :d2d
+         sta hd2n_s,x
+         inx
+         iny
+         cpx #100
+         bcc :d2c
+:d2d     cpx #0
+         beq :d2s
+         lda hd2n_s-1,x
+         cmp #' '
+         bne :d2s
+         dex
+         bra :d2d
+:d2s     stx hd2name
 :skip    cpy cf_len             ; on to the next line
          bcs :done
          lda [4],y
@@ -422,6 +453,7 @@ cfkw     phy
 
 kwtab    asc 'ETHER',00
 kw_disk  asc 'DISK',00
+kw_disk2 asc 'DISK2',00
 kw_spk2  asc 'SPEAKER',00
 kw_prn   asc 'PRINTER',00
 kw_com   asc 'COM1',00

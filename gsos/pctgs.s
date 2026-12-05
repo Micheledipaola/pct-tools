@@ -151,6 +151,7 @@ start    phk
          ldx #m_cyl
          jsr puts
          jsr newline
+         jsr hdopen2            ; DISK2 in PCT.CONFIG: drive D:
          jsr dstep
          dw $0A
          jsr geometry
@@ -192,6 +193,7 @@ start    phk
 mainloop   jsr dstep
          dw $80
          jsr service
+         jsr mfast              ; a mouse packet on its way: send it now
          jsr dstep
          dw $81
          jsr emsdo
@@ -233,6 +235,7 @@ mainloop   jsr dstep
          jsr dstep
          dw $8C
          jsr aehotkey
+         jsr modtap
          lda k_panel
          beq :feed
          stz k_panel
@@ -269,6 +272,7 @@ mainloop   jsr dstep
          lda oldvideo           ; back to the screen we found
          stal $00C029
          rep #$20
+         stz hdcloseref         ; CloseGS 0: every file (C:, D:)
          GSOS $2014;hdclosep     ; CloseGS
          GSOS $2029;quitp        ; QuitGS
          brk $00
@@ -1312,64 +1316,152 @@ mousepoll lda m_idx
          sta pic_irr
 :r8      rep #$20
          rts
-:read    lda tnow
-         cmp m_tick
-         bne :go
+:read    jsr mrd                ; the ADB mouse, then a packet if there
+         lda m_ax               ; is news
+         ora m_ay
+         bne :mv
+         sep #$20
+         lda m_btn
+         ora m_press
+         rep #$20
+         and #$00FF
+         beq :b0
+         lda #$83
+         bra :b1
+:b0      lda #$87
+:b1      cmp m_last
+         bne :mv
          rts
-:go      sta m_tick
-         pha
-         pha
-         pha
-         TOOL $1703             ; ReadMouse
-         pla                    ; status (high), mode
-         xba
-         sta ms_st
-         pla
-         sec
-         sbc #MCENTER
-         sta m_dy               ; down is positive on the IIgs
-         pla
-         sec
-         sbc #MCENTER
-         sta m_dx
-         lda m_dx
-         ora m_dy
-         beq :nomove
-         jsr mhome
-:nomove  lda m_dx               ; clamp to -128..127
+:mv      lda m_ax               ; this packet: up to +-127, the rest waits
          jsr clamp8
          sta m_dx
+         jsr sext8
+         eor #$FFFF
+         inc a
+         clc
+         adc m_ax
+         sta m_ax
+         lda m_ay
+         jsr clamp8
+         sta m_dy
+         jsr sext8
+         eor #$FFFF
+         inc a
+         clc
+         adc m_ay
+         sta m_ay
+         sep #$20
          lda #0                 ; Mouse Systems: up is positive
          sec
          sbc m_dy
-         jsr clamp8
          sta m_dy
-         sep #$20
          lda #$87               ; sync byte, buttons active low
          sta m_pkt
-         lda ms_st
-         bpl :btn
-         lda #$83               ; button down: left
+         lda m_btn
+         ora m_press
+         beq :btn
+         lda #$83               ; left button down
          sta m_pkt
-:btn     lda m_dx
+:btn     stz m_press            ; a click shorter than a packet still counts
+         lda m_dx
          sta m_pkt+1
          lda m_dy
          sta m_pkt+2
          stz m_pkt+3
          stz m_pkt+4
-         lda m_pkt              ; nothing new: no packet
-         cmp m_last
-         bne :send
-         lda m_dx
-         ora m_dy
-         beq :none
-:send    lda m_pkt
+         lda m_pkt
          sta m_last
          rep #$20
          stz m_idx
          rts
-:none    rep #$20
+
+* the ADB mouse straight from the hardware: $C027 bit 7 = data, bit 1 =
+* the Y byte is next; $C024 = 7-bit delta, bit 7 of the Y byte = button up.
+* Called often; the deltas add up (doubled: an ADB mouse counts half as
+* finely as a PC mouse) in m_ax, m_ay; a press stays in m_press until sent.
+mrd      php
+         sep #$30
+         mx %11
+         ldal $E0C027
+         bpl :r
+         and #$02
+         bne :y
+         ldal $E0C024           ; X
+         jsr :d
+         rep #$20
+         mx %00
+         clc
+         adc m_ax
+         sta m_ax
+         sep #$20
+         mx %11
+         ldal $E0C027
+         bpl :r
+:y       ldal $E0C024           ; Y and the button
+         pha
+         jsr :d
+         rep #$20
+         mx %00
+         clc
+         adc m_ay
+         sta m_ay
+         sep #$20
+         mx %11
+         pla
+         bmi :up
+         lda #1
+         sta m_btn
+         sta m_press
+         bra :r
+:up      stz m_btn
+:r       plp
          rts
+:d       and #$7F               ; 7-bit signed -> 16-bit, doubled
+         rep #$20
+         mx %00
+         and #$007F
+         cmp #$0040
+         bcc :p
+         ora #$FF80
+:p       asl
+         sep #$20
+         mx %11
+         rts
+         mx %00
+
+* A = byte (-128..127 in the low 8 bits) -> signed 16 bits
+sext8    and #$00FF
+         cmp #$0080
+         bcc :r
+         ora #$FF00
+:r       rts
+
+m_ax     dw 0
+m_ay     dw 0
+m_btn    dw 0
+m_press  dw 0
+
+* while a packet is on its way: the bytes served in a tight loop instead
+* of one per pass of the main loop (the PC's driver reads each on IRQ 4)
+mfast    lda m_idx
+         cmp #5
+         bcs :r
+         lda #60
+         sta mf_n
+:l       jsr mrd
+         php
+         sei
+         jsr mousepoll
+         jsr picdeliver
+         plp
+         jsr service
+         lda m_idx
+         cmp #5
+         bcs :r
+         dec mf_n
+         bne :l
+:r       rts
+mf_n     dw 0
 
 * A (signed 16 bits) -> -128..127, as a byte in A
 clamp8   bmi :neg
@@ -1849,6 +1941,7 @@ keyin    sep #$30
          mx %11
 :key     and #$7F
          sta k_asc
+         stz tap_arm            ; a key: no lone Alt
          ldal $00C025           ; modifiers: 0 shift, 1 control, 6 Option,
          sta k_mod              ; 7 Open Apple
          stal $00C010
@@ -1877,18 +1970,19 @@ keyin    sep #$30
          bne :f1
          lda #$44
          bra :one
-:f1      cmp #'1'
-         bcc :done
+:f1      cmp #'1'               ; Open Apple + another key = Alt + key
+         bcc :f1x
          cmp #'9'+1
-         bcs :done
+         bcs :f1x
          sec
          sbc #'1'-$3B
 :one     jsr kpress
          bra :done
+:f1x     bra :alt
 :opt     lda k_mod              ; Option + key = Alt + key
          and #$40
          beq :ctl
-         lda #$38
+:alt     lda #$38
          jsr kq_put
          jsr :plain
          lda #$B8
@@ -1922,7 +2016,8 @@ keyin    sep #$30
 :plain   ldx k_asc
          lda keytab,x
          beq :pr
-         bpl kpress
+         bmi *+5
+         jmp kpress
          and #$7F               ; needs Shift
          pha
          lda #$2A
@@ -1962,6 +2057,40 @@ aehotkey sep #$20
 hk_mod   dw 0
 hk_last  dw 0
 hk_n     dw 0
+
+* Open Apple or Option pressed and let go alone = Alt pressed and let go
+* (Windows: the menu bar). (mx %00)
+modtap   sep #$20
+         ldal $00C025
+         and #$C0
+         sta tap_now
+         rep #$20
+         lda tap_now
+         beq :up
+         lda tap_last           ; down: arm when it goes down
+         bne :x
+         lda #1
+         sta tap_arm
+         bra :x
+:up      lda tap_last           ; up: was it alone?
+         beq :x
+         lda tap_arm
+         beq :x
+         stz tap_arm
+         sep #$30
+         mx %11
+         lda #$38
+         jsr kq_put
+         lda #$B8
+         jsr kq_put
+         rep #$30
+         mx %00
+:x       lda tap_now
+         sta tap_last
+         rts
+tap_now  dw 0
+tap_last dw 0
+tap_arm  dw 0
          mx %11
 
 * A = scancode: press and release
@@ -2555,13 +2684,50 @@ crow     dw 0
 hdopen   GSOS $2010;hdopenp     ; OpenGS
          bcs :err
          lda hdref
-         sta hdeofref
          sta hdmarkref
          sta hdrwref
          sta hdcloseref
-         GSOS $2019;hdeofp      ; GetEOFGS
+         jsr hdsize
          bcs :err
-         lda hdeof+1            ; blocks = eof >> 9
+         stx hdcyl              ; last cylinder
+         clc
+         rts
+:err     sec
+         rts
+
+* DISK2: the PC's second hard disk (D:). Nothing in PCT.CONFIG: none.
+hdopen2  stz hd2on
+         lda hd2name
+         beq :r
+         ldx #m_hd2
+         jsr puts
+         GSOS $2010;hd2openp    ; OpenGS
+         bcs :err
+         lda hd2ref
+         jsr hdsize
+         bcs :err
+         stx hd2cyl
+         inc hd2on
+         ldx #m_cylh
+         jsr puts
+         lda hd2cyl
+         jsr puthex16
+         jsr newline
+:r       rts
+:err     pha
+         ldx #m_hderr
+         jsr puts
+         pla
+         jsr puthex16
+         jsr newline
+         rts
+
+* A = open file's refnum -> X = last cylinder (4 heads, 17 sectors), C on error
+hdsize   sta hdeofref
+         GSOS $2019;hdeofp      ; GetEOFGS
+         bcc :ok
+         rts
+:ok      lda hdeof+1            ; blocks = eof >> 9
          lsr
          sta hdblocks
          lda hdeof+3
@@ -2578,10 +2744,7 @@ hdopen   GSOS $2010;hdopenp     ; OpenGS
          inx
          bra :div
 :d       dex
-         stx hdcyl              ; last cylinder
          clc
-         rts
-:err     sec
          rts
 
 * the BIOS reads the disk geometry at F000:FF99-FFAE (card RAM AFF99)
@@ -2597,7 +2760,23 @@ geometry sep #$20
          sta geoblk+4
          lda hdcyl
          sta geoblk+5
-         rep #$20
+         lda #1                 ; FF9A: how many hard disks
+         sta geoblk+1
+         lda hd2on
+         beq :one
+         inc geoblk+1
+         lda hd2cyl+1           ; FFA1, FFA2: drive 1 (D:)
+         and #$03
+         asl
+         asl
+         asl
+         asl
+         asl
+         asl
+         sta geoblk+8
+         lda hd2cyl
+         sta geoblk+9
+:one     rep #$20
          php
          sei
          jsr claim
@@ -2668,9 +2847,18 @@ hddo     lda hdcmd
          and #$00FF
          sta hdaddr+2
          inc nhd
-         lda #$0081             ; status $80 (timeout) + 1
+         lda hdref              ; drive 0: DISK, drive 1: DISK2
          ldx hddrive
-         beq :j1
+         beq :j0
+         cpx #1
+         bne :nod
+         ldx hd2on
+         beq :nod
+         lda hd2ref
+:j0      sta hdmarkref
+         sta hdrwref
+         bra :j1
+:nod     lda #$0081             ; status $80 (timeout) + 1
          jmp :done
 :j1
          lda hdop
@@ -2876,6 +3064,15 @@ hdref    dw 0
 hdname   dw hdn_e-hdn_s         ; replaced by DISK in PCT.CONFIG
 hdn_s    asc '/PRODOS32MB/MSDOSVOL'
 hdn_e    ds 100
+hd2openp dw 3
+hd2ref   dw 0
+         adrl hd2name
+         dw 3
+hd2name  dw 0                   ; DISK2 in PCT.CONFIG
+hd2n_s   ds 100
+hd2on    dw 0
+hd2cyl   dw 0
+m_hd2    asc 'PC hard disk D: ',00
 hdeofp   dw 2
 hdeofref dw 0
 hdeof    adrl 0

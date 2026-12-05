@@ -23,16 +23,20 @@ for real hardware and were developed and tested in the
 PCT.GS starts the card's V30 with AE's BIOS (your own `AEPCBIOS`, not
 included) and serves everything the PC asks for through GS/OS:
 
-- **Hard disk**: `MSDOSVOL` (AE's format) on any GS/OS volume. Writes are
-  flushed a second later, so nothing is lost if the IIgs is turned off.
+- **Hard disks C: and D:**: `MSDOSVOL` files (AE's format) on any GS/OS
+  volume (`DISK` and `DISK2` in `PCT.CONFIG`). Writes are flushed a second
+  later, so nothing is lost if the IIgs is turned off.
 - **Floppy drives A: and B:** on image files (360K to 1.44M), swapped while
   the PC runs; `FORMAT` makes 360K and 720K images.
 - **Screen** on the IIgs's own Super Hi-Res, no Color Switch needed: every
   CGA mode, text in the CGA's 16 colours (a palette per text row),
   blinking, and the 16 composite colours of games written for composite
   monitors.
-- **Keyboard and mouse** (a Mouse Systems mouse on COM2), the IIgs clock
-  for DOS, card interrupts through GS/OS.
+- **Keyboard and mouse** (a Mouse Systems mouse on COM2, read straight
+  from the ADB hardware), the IIgs clock for DOS, card interrupts through
+  GS/OS. Open Apple + 1 ... 0 = F1 ... F10; Open Apple or Option + another
+  key = Alt + key; Open Apple or Option pressed and let go alone = Alt
+  (Windows: the menu bar).
 - **Shared folders**: PRODRIVE on any GS/OS volume, including names that
   are not valid in ProDOS.
 - **Network**: Ether + PCTPKT with an Uthernet II or a CoGS card.
@@ -53,6 +57,12 @@ writes, and there is no room for VGA's 64 KB at `A000`). The roadmap is in
 [`docs/GSOS_PORT.md`](docs/GSOS_PORT.md). Real hardware reports are
 welcome: see [Help wanted](#help-wanted-tests-on-a-real-pc-transporter).
 
+**First run on a real card** (5 December 2026): PCT.GS boots MS-DOS on a
+real PC Transporter (slot 6) in a IIgs with an AppleSqueezer. Getting
+there took three fixes that no emulator could show: NEWVIDEO's bank latch
+bit, finding the card exactly as AEPC does, and starting the card's DRAM
+refresh (its PIT counter 1).
+
 ## Quick start
 
 **Shared ProDOS folder**
@@ -70,6 +80,8 @@ welcome: see [Help wanted](#help-wanted-tests-on-a-real-pc-transporter).
    BIN, 8 KB). Without it PCT.GS stops at start-up and says where it looks.
 3. Copy your `MSDOSVOL` (the PC's hard disk made by AEPC) to `/PCT.GS/`,
    or write its path on the `DISK` line of `/PCT.GS/SYSTEM/PCT.CONFIG`.
+   Drive D: is `/PCT.GS/MSDOSVOL2`, an empty, formatted 16 MB disk (the
+   `DISK2` line; put a `#` in front of it for no D:).
 4. Start the IIgs from the volume. Settings: Open Apple-Esc.
 5. Drive B: is a floppy image with the DOS tools and tests: `COPY B:*.* C:\`.
 
@@ -120,15 +132,41 @@ afterwards.
 
 ### 2. PCT.GS on your IIgs
 
-1. Start PCT.GS (see Quick start). Note the line `This IIgs: CPU about ...
-   MHz, ...K of RAM` on the start-up screen (also in Open Apple-Esc, `A`),
-   with and without an accelerator, and the AppleSqueezer line if you have
-   one.
-2. With `EMS 1024` (or `EMS AUTO`) in `PCT.CONFIG` and
-   `DEVICE=C:\PCTEMS.SYS` in `CONFIG.SYS`: run `mem`, then `ems\EMSTEST`
-   and `ems\EMS4TEST` (from `ems/`). Both should end with OK.
-3. Copy `gsos/test/COLTEST.COM` to the PC and run it: coloured text, then
-   (a key) the 16 composite colours, then (a key) back to DOS.
+What you need: the volume from Quick start (steps 1-3), and a photo of the
+screen for each step.
+
+1. **Start-up.** Start the IIgs from the volume. PCT.GS shows a text
+   screen for 2 seconds: the card's slot, `AEPCBIOS`, the line
+   `This IIgs: CPU about ... MHz, ...K of RAM` (and the AppleSqueezer
+   line if you have one), the hard disks. Then the PC's screen. Note the
+   line with and without an accelerator (it is also in Open Apple-Esc,
+   `A`).
+2. **DOS.** MS-DOS should boot from C:. Then type `dir d:`: drive D: is
+   the empty `MSDOSVOL2` with a `README.TXT`.
+3. **Tools.** `copy b:*.* c:\` (drive B: is the DOSTOOLS floppy image).
+4. **EMS.** Add `DEVICE=C:\PCTEMS.SYS` to `C:\CONFIG.SYS`
+   (`edit c:\config.sys`). Then Open Apple-Esc, key `8` until it shows
+   `auto`, `S` (save), `Q` (quit), and start PCT.GS again.
+   Run `mem` (it should list EMS), then `emstest` and `ems4test`: both
+   should end with OK.
+5. **Colours.** `coltest`: coloured text, then (a key) the 16 composite
+   colours, then (a key) back to DOS.
+
+### 3. If PCT.GS does not start
+
+- **`PC Transporter in slot none found.`** The next line says, for each
+  slot 7 to 1, where the check stopped: `1` the card's registers do not
+  answer, `2` its pointer does not count, `3` its memory does not answer,
+  `+` found. Check the Control Panel: the card's slot must be set to
+  *Your Card*.
+- **Anything else** (a crash, a black or striped screen): use the debug
+  build. Copy [`gsos/test/PCT.GS.DEBUG`](gsos/test/PCT.GS.DEBUG) over
+  `/PCT.GS/SYSTEM/START` (ProDOS type `$B3`, e.g. with CiderPress). It
+  prints `#01`, `#02`... before each start-up step and goes on after 3
+  seconds (or a key), then shows a status line for 15 seconds:
+  `acc nnnn port pppp 32:xx 31:xx`. `acc` counts the V30's port accesses:
+  if it stays at `0000`, the V30 is not running the BIOS. A photo of the
+  last screen tells where it stopped.
 
 ## Building
 
@@ -145,7 +183,7 @@ built to use them.
 |---|---|---|
 | PRODRIVE | tested | not yet |
 | ETHER + PCTPKT with Uthernet II | tested under AEPC (DHCP, ping, HTTP) and PCT.GS (DHCP, ping) | not yet |
-| PCT.GS | phases 1-6 tested | not yet |
+| PCT.GS | phases 1-6 tested | MS-DOS and Windows 3.0 run (slot 6, AppleSqueezer, 2.8 MHz); EMS, colours, D: to be tested |
 | PCTPKT with CoGS | written to the CoGS technical reference, not yet run | not yet |
 
 Reports from real hardware are welcome.

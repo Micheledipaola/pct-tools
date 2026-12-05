@@ -19,4 +19,5 @@ else
 fi
 python3 $T/prodos_add.py $OUT /SYSTEM/PCT.CONFIG 04 0000 /tmp/gs/cfg >/dev/null
 python3 $T/prodos_add.py $OUT /DOSTOOLS.720 06 0000 /home/claude/pctgs/share/DOSTOOLS.720 >/dev/null
+if [ "$1" = share ]; then python3 $T/prodos_add.py $OUT /MSDOSVOL2 6F 0000 /home/claude/pctgs/share/MSDOSVOL2 >/dev/null; fi
 echo "$OUT ok"

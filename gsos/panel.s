@@ -694,7 +694,28 @@ cfgsave  ldx #0                 ; the text, in the 32 KB buffer after the
          bra :p
 :pd      lda #13
          jsr cfput
-         lda cf_eth             ; ETHER n (or a comment)
+         lda hd2name            ; DISK2 path, if any
+         beq :pd2
+         ldx #0
+:q1      lda kw_disk2,x
+         and #$00FF
+         beq :q1d
+         jsr cfput
+         inx
+         bra :q1
+:q1d     lda #' '
+         jsr cfput
+         ldx #0
+:q2      cpx hd2name
+         bcs :q2d
+         lda hd2n_s,x
+         and #$00FF
+         jsr cfput
+         inx
+         bra :q2
+:q2d     lda #13
+         jsr cfput
+:pd2     lda cf_eth             ; ETHER n (or a comment)
          bne :e
          lda #'#'
          jsr cfput
