@@ -37,6 +37,7 @@ C_RXLO	equ	302h
 C_CTL	equ	304h		; write CONTROL, read LINKQ
 C_ID	equ	305h
 C_VER	equ	306h
+C_SYNC	equ	30Ah		; parser generation: +1 when a flush-TX is done
 
 start:	jmp	init
 
@@ -931,11 +932,26 @@ w_init:	mov	dl,[slot]
 	ret
 
 ; CoGS bring-up -> CF + DX = message on error
-c_init:	mov	dx,C_CTL
+c_init:	mov	dx,C_SYNC		; the card's microcontroller works on its
+	in	al,dx			; own: wait until the flush is done
+	mov	[c_sync],al		; (SYNC moves), or the next bytes are
+	mov	dx,C_CTL		; flushed too
 	mov	al,08h			; flush host->card, reset parser
 	out	dx,al
+	mov	word [tmo],20000
+.sw:	mov	dx,C_SYNC
+	in	al,dx
+	cmp	al,[c_sync]
+	jne	.sd
+	dec	word [tmo]
+	jnz	.sw
+.sd:	mov	dx,C_CTL
 	mov	al,04h			; flush card->host
 	out	dx,al
+	mov	cx,200			; a moment for that flush as well
+.sp:	mov	dx,C_STAT
+	in	al,dx
+	loop	.sp
 	; NETINFO for the MAC to send with
 	mov	al,08h
 	call	c_out
@@ -1104,6 +1120,7 @@ hex8:	push	ax
 slot	db	0
 mac_set	db	0
 tries	db	0
+c_sync	db	0
 
 m_banner db 'PCTPKT 1.0 - packet driver for the PC Transporter (Uthernet II / CoGS)',13,10
 	db	'(C) 2026 Michele Di Paola - MIT License - github.com/Micheledipaola/pct-tools',13,10,'$'

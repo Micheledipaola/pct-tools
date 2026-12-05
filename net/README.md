@@ -10,6 +10,7 @@ NetDrive) or WATTCP.
 | `ETHER` | AE device driver (ProDOS type `$6D`, aux `$1000`), built from `ETHER.S` |
 | `PCTPKT.COM` | DOS packet driver, built from `PCTPKT.ASM` |
 | `NETTEST.COM` | bring-up test: prints the slot and reads W5100 registers |
+| `COGSTEST.COM` | CoGS test, step by step: registers, flush, PING, NETINFO with the bytes that come back |
 | `asm6502.py` | small two-pass 6502 assembler (needs `py65`) used for `ETHER.S` |
 
 ## ETHER: a slot's registers as PC I/O ports
@@ -74,5 +75,8 @@ W5100 MR `03`, RTR `07D0`, and the same bytes by block transfer. mTCP 2020:
 `DHCP` gets a lease, `PING` 3/3, and `HTGET` downloads a 64 KB file intact
 (same MD5).
 
-The CoGS path is written to the CoGS Technical Reference. It has not been
-run on a CoGS card yet.
+The CoGS path is written to the CoGS Technical Reference. First run on a
+real CoGS (5 December 2026, under PCT.GS): the card is found (ID `A2`,
+STATUS `50`) but did not answer NETINFO. PCTPKT now waits for SYNC to
+move after the flush, as the reference says, before it sends a command;
+`COGSTEST.COM` shows each step.
