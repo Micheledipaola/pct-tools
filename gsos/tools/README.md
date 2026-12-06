@@ -9,7 +9,7 @@ one at a time.
 | Apple | About GS Transporter Tools | done |
 | File | New Launcher… (a Finder document that starts a DOS program) | next |
 | File | New Disk Image… (an empty PC hard disk, 16 or 32 MB, FAT16) | done |
-| File | Enlarge Disk… (a bigger copy of a PC hard disk, 24 or 32 MB) | done |
+| File | Enlarge Disk… (a bigger copy of a PC hard disk, 24 or 32 MB; checks the room first) | done |
 | File | Close, Quit | done |
 | Edit | Undo, Cut, Copy, Paste, Clear (for desk accessories) | done |
 | Card | Diagnostics… (finds the card, its slot, the IIgs) | planned |
@@ -26,7 +26,11 @@ FAT is made longer (FAT12 → FAT16 when there are 4085 clusters or more),
 then the root directory and every cluster in use are copied. Disks whose
 clusters are a single sector cannot pass 16 MB this way (their FAT would
 pass 64 KB): make a new disk and copy the files with DOS. Both end with
-*Use it as C:*, which writes `DISK …` in `*/SYSTEM/GST.CONFIG`.
+*Use it as C:*, which writes `DISK …` in `*/GST/GST.CONFIG` (or, on an
+older volume, `*/SYSTEM/GST.CONFIG`). Before anything is written,
+*Enlarge Disk* checks the free space of the chosen volume (GetDevNumber,
+DInfo, Volume) against what the copy writes; if a copy still fails, the
+half-made files are removed.
 `disk.s` follows `../../tools/pcdisk.py` step by step.
 
 ## Translations

@@ -21,6 +21,8 @@ A_NOTPC  = 8
 A_SMALL  = 9
 A_CFGOK  = 10
 A_NOCFG  = 11
+A_FULL   = 12
+A_NOROOM = 13
 CYL16    = 481                  ; 32708 blocks: one file
 CYL24    = 722
 CYL32    = 963
@@ -90,8 +92,11 @@ enlarge  lda #$1002             ; Open...
 :o       jsr readbpb            ; the old partition
          bcc :b
          jmp notpc
-:b       jsr arrow
-         jsr subold             ; *0 its name, *1 its size in MB
+:b       jsr readfat            ; its FAT, and how much is in use
+         bcc :b2
+         jmp failed
+:b2      jsr arrow
+         jsr subold             ; *0 its name, *1 its size in MB, *2 in use
          lda #A_ENSIZE
          jsr alerts
          ldx #CYL24
@@ -112,7 +117,12 @@ enlarge  lda #$1002             ; Open...
          bcc :p
          jsr closeall
          jmp memfree
-:p       jsr wait
+:p       jsr room               ; enough room there? else nothing starts
+         bcc :p1
+         jsr closeall
+         jsr memfree
+         jmp noroom
+:p1      jsr wait
          jsr mkparts
          bcc :p2
          jmp failed
@@ -272,6 +282,7 @@ layout   lda #1
 * create NAME (and NAME.2) for n_tot sectors, sparse, and open them
 mkparts  stz n_r2
          stz n_two
+         stz n_made
          lda #P1BLK
          sta n_b1
          lda n_tot
@@ -296,6 +307,7 @@ mkparts  stz n_r2
          sta oppath+2
          GSOS $2001;crparm      ; CreateGS
          bcs :e
+         inc n_made
          GSOS $2010;opparm      ; OpenGS
          bcs :e
          lda opref
@@ -536,8 +548,132 @@ readbpb  lda #0
 :no      sec
          rts
 
+* ---- room on the chosen volume ----
+* C set if the volume of pathbuf has fewer free blocks than the copy
+* writes: the sectors in use, the FATs and root, the files' index blocks
+* and a margin. If GS/OS cannot tell, C clear (the copy is tried).
+room     lda o_used             ; sectors in use
+         ldx g_spc
+:m       cpx #2
+         bcc :md
+         asl
+         pha
+         txa
+         lsr
+         tax
+         pla
+         bra :m
+:md      sta lt
+         lsr                    ; + index blocks (one per 256) and more
+         lsr
+         lsr
+         lsr
+         lsr
+         lsr
+         lsr
+         clc
+         adc lt
+         adc n_fats
+         adc g_rsec
+         adc #16                ; MBR, boot, key blocks, margin
+         bcc :n
+         lda #$FFFF
+:n       sta r_need
+         ldx #0                 ; the volume's name: up to the second
+         ldy #0                 ; separator (":VOL:NAME" -> ":VOL")
+         sep #$20
+:v       cpx pathbuf+2
+         bcs :vd
+         lda pathbuf+4,x
+         cmp #':'
+         beq :sep
+         cmp #'/'
+         bne :c
+:sep     cpx #0
+         bne :vd
+:c       sta r_vol+2,x
+         inx
+         bra :v
+:vd      rep #$20
+         stx r_vol
+         lda pbank
+         sta r_gdn+4
+         sta r_di+6
+         sta r_vo+4
+         sta r_vo+8
+         GSOS $2020;r_gdn       ; GetDevNumber
+         bcs :ok
+         lda r_gdnum
+         sta r_dinum
+         GSOS $202C;r_di        ; DInfo: the device's name
+         bcs :ok
+         GSOS $2008;r_vo        ; Volume: its free blocks
+         bcs :ok
+         lda r_free+2
+         bne :ok                ; (more than 65535 free: room enough)
+         lda r_free
+         cmp r_need
+         bcc :no
+:ok      clc
+         rts
+:no      sec
+         rts
+* "the copy needs *0 MB, there are *1 MB free; nothing was written"
+noroom   jsr arrow
+         lda #sub0
+         sta subs
+         lda #sub1
+         sta subs+4
+         lda pbank
+         sta subs+2
+         sta subs+6
+         lda r_need
+         clc
+         adc #2047
+         bcc :a
+         lda #$FFFF
+:a       xba
+         and #$00FF
+         lsr
+         lsr
+         lsr
+         ldx #sub0
+         jsr dec2
+         lda r_free             ; MB free, rounded down
+         xba
+         and #$00FF
+         lsr
+         lsr
+         lsr
+         ldx #sub1
+         jsr dec2
+         inc nsubs
+         lda #A_NOROOM
+         jmp alerts
+r_need   dw 0
+r_gdn    dw 2
+         adrl r_vol
+r_gdnum  dw 0
+r_di     dw 2
+r_dinum  dw 0
+         adrl r_dname
+r_vo     dw 4
+         adrl r_dname+2
+         adrl r_vname
+         adrl 0                 ; total blocks
+r_free   adrl 0
+r_vol    dw 0
+         ds 34
+r_dname  dw 36                  ; device name: buffer size, length, name
+         dw 0
+         ds 32
+r_vname  dw 36
+         dw 0
+         ds 32
+
 * ---- copying (Enlarge) ----
-copyall  lda o_pstart           ; the old FAT into FATO
+* the old FAT into FATO; o_used = clusters in use, o_need = MB they fill
+readfat  lda o_pstart
          clc
          adc g_res
          sta io_lba
@@ -550,7 +686,45 @@ copyall  lda o_pstart           ; the old FAT into FATO
          jsr oread
          bcc :1
          rts
-:1       jsr newfat             ; FATN from it
+:1       stz o_used
+         lda #2
+         sta cl_c
+:l       lda o_clus
+         clc
+         adc #2
+         cmp cl_c
+         beq :d
+         bcc :d
+         jsr usedo
+         bcc :n
+         inc o_used
+:n       inc cl_c
+         bra :l
+:d       lda o_used             ; sectors in use, then MB (rounded up)
+         ldx g_spc
+:m       cpx #2
+         bcc :md
+         asl
+         pha
+         txa
+         lsr
+         tax
+         pla
+         bra :m
+:md      clc
+         adc #2047+64           ; (+ FATs and root, roughly)
+         bcc :mb
+         lda #$FFFF
+:mb      xba
+         and #$00FF
+         lsr
+         lsr
+         lsr
+         sta o_need
+         clc
+         rts
+
+copyall  jsr newfat             ; FATN from the old FAT (readfat)
          lda #0                 ; the MBR, with the new partition
          jsr oread1
          bcc :2
@@ -1266,7 +1440,7 @@ putfile  sta pf_prompt
          rts
 :c       sec
          rts
-* SFGetFile2 for type $6F: prompt rPString A; C set: cancelled
+* SFGetFile2: prompt rPString A; C set: cancelled
 getfile  sta pf_prompt
          lda #260
          sta pathbuf
@@ -1278,9 +1452,8 @@ getfile  sta pf_prompt
          pha
          pea 0                  ; no filter
          pea 0
-         lda pbank              ; the types
-         pha
-         pea typelist
+         pea 0                  ; no type list: every file can be chosen,
+         pea 0                  ; and readbpb says if it is not a PC disk
          lda pbank
          pha
          pea sfreply
@@ -1300,7 +1473,34 @@ arrow    TOOL $CA04             ; InitCursor
 failed   sta errno
          jsr closeall
          jsr memfree
-         jsr arrow
+         lda n_made             ; a half-made disk: removed
+         beq :k
+         stz n_made
+         lda #pathbuf+2
+         sta dspath
+         lda pbank
+         sta dspath+2
+         GSOS $2002;dsparm      ; DestroyGS
+         lda n_two
+         beq :k
+         lda #path2
+         sta dspath
+         GSOS $2002;dsparm
+:k       jsr arrow
+         lda errno
+         cmp #$0048             ; volume full
+         bne :e
+         lda #sub0
+         sta subs
+         lda pbank
+         sta subs+2
+         lda o_need
+         ldx #sub0
+         jsr dec2
+         inc nsubs
+         lda #A_FULL
+         jmp alerts
+:e
          lda errno              ; *0 = the error in hex
          bne :m
          rts
@@ -1340,6 +1540,13 @@ subold   ldx #pathbuf+4
          lsr
          and #$001F
          ldx #sub1
+         jsr dec2
+         lda #sub2
+         sta subs+8
+         lda pbank
+         sta subs+10
+         lda o_need
+         ldx #sub2
          jsr dec2
          inc nsubs
          rts
@@ -1455,9 +1662,16 @@ alerts   sta aid
          rts
 
 * ---- GST.CONFIG: DISK sub0 ----
-usecfg   GSOS $2010;cfopen
-         bcc *+5
+usecfg   lda #cfname
+         sta cfopen+4
+         GSOS $2010;cfopen      ; */GST/GST.CONFIG
+         bcc :op
+         lda #cfname2
+         sta cfopen+4
+         GSOS $2010;cfopen      ; or */SYSTEM/GST.CONFIG
+         bcc :op
          jmp :no
+:op
          lda cfref
          sta cfrref
          sta cfwref
@@ -1642,6 +1856,9 @@ o_spf    dw 0
 o_data   dw 0
 o_fats   dw 0
 o_clus   dw 0
+o_used   dw 0
+o_need   dw 0                   ; MB in use (the room a copy needs)
+n_made   dw 0                   ; we created the new file(s)
 o_bits   dw 0
 g_spc    dw 0
 g_res    dw 0
@@ -1683,6 +1900,7 @@ nsubs    dw 0
 subs     adrl 0,0,0,0,0,0,0,0,0,0
 sub0     ds 260
 sub1     ds 8
+sub2     ds 8
 plus     asc ' + '
 kwdisk   asc 'DISK ',00
 nm_new   dw 9
@@ -1705,6 +1923,8 @@ pathbuf  dw 260                 ; buffer size
          ds 256
 path2    dw 0
          ds 260
+dsparm   dw 1
+dspath   adrl 0
 crparm   dw 5
 crpath   adrl 0
          dw $C3                 ; access
@@ -1737,7 +1957,9 @@ cfopen   dw 3
 cfref    dw 0
          adrl cfname
          dw 3
-cfname   dw 19
+cfname   dw 16
+         asc '*/GST/GST.CONFIG'
+cfname2  dw 19
          asc '*/SYSTEM/GST.CONFIG'
 cfread   dw 4
 cfrref   dw 0

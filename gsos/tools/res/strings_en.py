@@ -37,8 +37,9 @@ S = {
  'p_big':       "Save the bigger disk as:",
  'a_newsize':   "84|How big should the new PC hard disk be?\r\r"
                 "More than 16 MB is two files: the name you give, and the same with .2 after it.|16 MB|^32 MB|Cancel",
- 'a_ensize':    "84|*0 is *1 MB. Make a bigger copy of it?\r\r"
-                "The disk itself is only read. More than 16 MB is two files: the name you give, and the same with .2 after it.|24 MB|^32 MB|Cancel",
+ 'a_ensize':    "84|*0 is *1 MB, with *2 MB in use. Make a bigger copy of it?\r\r"
+                "The copy needs *2 MB free where you save it. The disk itself is only read. More than 16 MB is two files: the name you give, and the same with .2 after it.|24 MB|^32 MB|Cancel",
+ 'a_full':      "72|There is not enough room there: the copy needs about *0 MB free. What was written has been removed.|^#0",
  'a_done':      "93|The new disk is ready:\r*0\r\r"
                 "Use it as the MS-DOS C: volume at the next start of GS Transporter?|^Use as C:|Not now",
  'a_err':       "72|The disk could not be made: GS/OS error $*0.|^#0",
@@ -47,4 +48,5 @@ S = {
  'a_small':     "72|The clusters of *0 are too small to grow it past 16 MB. Make a new disk and copy the files with DOS (XCOPY).|^#0",
  'a_cfgok':     "73|GST.CONFIG now says:\rDISK *0\r\rIt counts from the next start of GS Transporter.|^#0",
  'a_nocfg':     "72|GST.CONFIG was not found in the SYSTEM folder of the startup disk. Put this line in it:\rDISK *0|^#0",
+ 'a_noroom':    "72|There is not enough room there: the copy needs *0 MB free, and there are *1 MB. Nothing has been written.|^#0",
 }

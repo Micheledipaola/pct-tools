@@ -90,9 +90,24 @@ cfgread  lda 4                  ; read it into the 32 KB buffer
          sta cfr_buf
          lda 6
          sta cfr_buf+2
-         GSOS $2010;cfop        ; OpenGS GST.CONFIG
+         GSOS $2010;cfop        ; OpenGS GST.CONFIG, next to the program
          bcc :op
-         lda #cfname0           ; not there: the old PCT.CONFIG
+         lda #cfname1           ; or in the startup disk's GST folder:
+         sta cfop+4             ; then the panel saves it there too
+         GSOS $2010;cfop
+         bcs :old
+         ldx #0
+         sep #$20
+:cp      lda cfname1,x
+         sta cfname,x
+         inx
+         cpx #cfname0-cfname1
+         bcc :cp
+         rep #$20
+         lda #cfname
+         sta cfop+4
+         bra :op
+:old     lda #cfname0           ; not there: the old PCT.CONFIG
          sta cfop+4
          GSOS $2010;cfop
          php
@@ -486,6 +501,8 @@ cfop_ref dw 0
          adrl cfname
          dw 1
 cfname   strl '1:GST.CONFIG'
+         ds 8                   ; (room for */GST/GST.CONFIG)
+cfname1  strl '*/GST/GST.CONFIG'
 cfname0  strl '1:PCT.CONFIG'          ; the old name, read if GST.CONFIG is not there
 cfrp     dw 4
 cfr_ref  dw 0

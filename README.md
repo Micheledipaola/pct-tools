@@ -90,7 +90,7 @@ Open problems on the real card:
 
 ## GS Transporter Tools
 
-A GS/OS desktop application (`GST.TOOLS` at the root of the volume) for
+A GS/OS desktop application (`GST.TOOLS` in the `GST` folder) for
 the card. Version 0.1 makes and enlarges the PC's hard disks (below); the
 diagnostics, the RAM test, launchers and settings follow. Its text is in
 the resource fork, so it can be translated (English and Italian). The
@@ -118,13 +118,16 @@ GS Transporter Tools makes them:
   and formatted (FAT16). It has no system: start the PC from a DOS floppy
   and `SYS C:` if it should boot.
 - **File → Enlarge Disk…**: a bigger copy (24 or 32 MB) of a disk, with
-  all its files; the disk itself is only read. The clusters keep their
+  all its files; the disk itself is only read. Before writing anything it
+  checks that the chosen volume has room for the files in use; if not, it
+  says how much is needed and stops. The clusters keep their
   size and their numbers, so the folders and files are exactly as before;
   only the FAT gets longer (FAT12 becomes FAT16) and there is more free
   space.
 
 Both end by offering to write the new `DISK` line in
-`*/SYSTEM/GST.CONFIG` (*Use it as C:*); it counts from the next start of
+`*/GST/GST.CONFIG` (or `*/SYSTEM/GST.CONFIG` on an older volume) (*Use
+as C:*); it counts from the next start of
 GS Transporter. A disk made by AEPC 2.0 in two parts should work the same
 way, but that has not been tried. `tools/pcdisk.py` does the same on a
 Mac or PC (new, enlarge, split).
@@ -140,12 +143,19 @@ Mac or PC (new, enlarge, split).
 1. Download [`gsos/disk/GS.TRANSPORTER-0.6-32MB.zip`](gsos/disk/GS.TRANSPORTER-0.6-32MB.zip)
    (GitHub: the file, then *Download raw file*) and write `GS.TRANSPORTER.32MB.po` to a 32 MB volume (CFFA3000, BOOTi, an SD or SCSI
    partition). It boots GS/OS 6.0.1 straight into GS Transporter.
+   Everything is in the **`GST` folder**: `GS.TRANSPORTER` (also started
+   from the Finder), `GST.TOOLS`, `GST.CONFIG` and your `AEPCBIOS`.
+   `SYSTEM/START` is a copy of GS Transporter for the automatic start; it
+   finds `AEPCBIOS` and `GST.CONFIG` in `/GST`. (GS Transporter looks for
+   them next to itself first, then in `*/GST/`: a copy in any folder with
+   its own BIOS and settings works too, and so do older volumes with
+   everything in `SYSTEM`.)
 2. **AEPCBIOS** (the PC Transporter's BIOS, Applied Engineering's code, not
    included): copy the file `AEPCBIOS` from the `AEPC` folder of your PC
-   Transporter disk to **`/GS.TRANSPORTER/SYSTEM/AEPCBIOS`** (ProDOS type `$06`
+   Transporter disk to **`/GS.TRANSPORTER/GST/AEPCBIOS`** (ProDOS type `$06`
    BIN, 8 KB). Without it GS Transporter stops at start-up and says where it looks.
 3. Copy your `MSDOSVOL` (the PC's hard disk made by AEPC) to `/GS.TRANSPORTER/`,
-   or write its path on the `DISK` line of `/GS.TRANSPORTER/SYSTEM/GST.CONFIG`.
+   or write its path on the `DISK` line of `/GS.TRANSPORTER/GST/GST.CONFIG`.
    Drive D: is `/GS.TRANSPORTER/MSDOSVOL2`, a formatted 16 MB disk with the DOS
    tools and mTCP already on it (the `DISK2` line; put a `#` in front of it for no
    D:). For EMS, add `DEVICE=D:\PCTEMS.SYS` to `C:\CONFIG.SYS` once.

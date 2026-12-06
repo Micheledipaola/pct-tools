@@ -580,7 +580,13 @@ loadbios pha                    ; NewHandle(BIOSMAX, userID, locked+fixed)
          sta hdrwbuf
          lda 6
          sta hdrwbuf+2
-         GSOS $2010;openp       ; OpenGS
+         GSOS $2010;openp       ; OpenGS: next to the program,
+         bcc :k2
+         mx %00                 ; (A is 16-bit here; Merlin thinks not)
+         lda #biosname2         ; or in the startup disk's GST folder
+         sta openp+4            ; (START in SYSTEM finds it there)
+         mx %10
+         GSOS $2010;openp
          bcc :k2
          jmp :err
 :k2
@@ -3593,6 +3599,7 @@ openp    dw 2
 openref  dw 0
          adrl biosname
 biosname strl '9:AEPCBIOS'
+biosname2 strl '*/GST/AEPCBIOS'
 readp    dw 4
 readref  dw 0
 readbuf  adrl 0
