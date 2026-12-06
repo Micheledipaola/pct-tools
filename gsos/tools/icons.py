@@ -19,6 +19,8 @@ def box(c, x0, y0, x1, y1, v):
 GLYPH = {'C': ["###", "#..", "#..", "#..", "###"],
          '>': ["#..", ".#.", "..#", ".#.", "#.."],
          ':': ["...", ".#.", "...", ".#.", "..."],
+         'A': [".#.", "#.#", "###", "#.#", "#.#"],
+         'B': ["##.", "#.#", "##.", "#.#", "##."],
          '_': ["...", "...", "...", "...", "###"]}
 def text(c, x, y, s, ink):
     for ch in s:
@@ -95,11 +97,37 @@ def disk():     # an MS-DOS hard disk image: a drive labelled C:
     box(c, 20, 15, 22, 15, 'G')             # the light, green
     rect(c, 0, 4, 25, 16, fill=None) if False else None
     return rows(c)
+def floppy35():  # a 720K image: a 3.5" disk labelled B:
+    c = canvas()
+    rect(c, 4, 0, 21, 19, fill='#')         # the black shell
+    c[0][21] = ' '; c[1][21] = '#'          # its cut corner
+    rect(c, 8, 0, 17, 7, fill='.')          # the metal shutter
+    box(c, 13, 1, 15, 6, '#')               # its window
+    rect(c, 7, 10, 18, 19, fill='.')        # the label
+    text(c, 9, 12, 'B:', 'r')
+    return rows(c)
+def floppy525():  # a 360K image: a 5.25" disk labelled A:
+    import math
+    c = canvas()
+    rect(c, 3, 0, 22, 19, fill='#')         # the black sleeve
+    for y in range(H):                      # the hub: a white ring
+        for x in range(W):
+            d = math.hypot(x + .5 - 13, y + .5 - 11)
+            if 1.6 < d <= 3.2: c[y][x] = '.'
+    box(c, 12, 15, 13, 19, '.')             # the read slot
+    box(c, 6, 11, 6, 11, '.')               # the index hole
+    rect(c, 5, 1, 15, 7, fill='.')          # the label
+    text(c, 7, 2, 'A:', 'r')
+    c[3][22] = ' '; c[4][22] = ' '          # the write-protect notch
+    return rows(c)
+F35, F525 = floppy35(), floppy525()
 APP, TOOLS, LAUNCH, DISK = app(), tools(), launcher(), disk()
 
 SMALL = {   # 8 x 8, drawn by hand
  'APP':    [" ###### ", " #....# ", " #.##.# ", " #....# ", " ###### ", "########", "#......#", "# # # # "],
  'TOOLS':  ["#####  #", "#...##.#", "#.#.#.# ", "#...#.  ", "####.#  ", "#####   ", "#....#  ", "# # #   "],
  'LAUNCH': ["#####   ", "#...##  ", "#.##.#  ", "#.##.## ", "#.....# ", "#.###.# ", "#.....# ", "####### "],
+ 'F35':    ["########", "##....##", "##.#..##", "########", "#......#", "#..r...#", "#......#", "########"],
+ 'F525':   ["########", "#....###", "#.r..###", "########", "###..###", "###..###", "####.###", "########"],
  'DISK':   ["        ", "########", "#......#", "#.#.##.#", "#......#", "#.####.#", "########", "        "],
 }

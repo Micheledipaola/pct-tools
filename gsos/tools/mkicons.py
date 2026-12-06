@@ -40,6 +40,12 @@ recs = [
     record('', '*.PC', 0x04, 0, icons.LAUNCH, icons.SMALL['LAUNCH']),
     # PC hard disk images (AE's type $6F, MSDOSVOL)
     record('', '*', 0x6F, 0, icons.DISK, icons.SMALL['DISK']),
+    # floppy images: *.720 a 3.5" disk (B:), *.360 a 5.25" disk (A:),
+    # as ProDOS type $06 (binary) or $00 (untyped)
+    record('', '*.720', 0x06, 0, icons.F35, icons.SMALL['F35']),
+    record('', '*.720', 0x00, 0, icons.F35, icons.SMALL['F35']),
+    record('', '*.360', 0x06, 0, icons.F525, icons.SMALL['F525']),
+    record('', '*.360', 0x00, 0, icons.F525, icons.SMALL['F525']),
 ]
 head = struct.pack('<IHI', 0, 1, 0) + bytes(16)
 open(sys.argv[1], 'wb').write(head + b''.join(recs) + b'\0\0')

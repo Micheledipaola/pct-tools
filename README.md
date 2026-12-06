@@ -95,8 +95,8 @@ the card: diagnostics, a RAM test, launchers for DOS programs in the
 Finder, new disk images, settings. Version 0.1 has the menus and About;
 the functions follow. Its text is in the resource fork, so it can be
 translated (English and Italian). The volume also gets Finder icons
-(`ICONS/GST.ICONS`) for GS Transporter, the Tools, launchers and the PC
-hard disks. See [gsos/tools](gsos/tools/README.md).
+(`ICONS/GST.ICONS`) for GS Transporter, the Tools, launchers, the PC hard
+disks and the 720K/360K floppy images. See [gsos/tools](gsos/tools/README.md).
 
 ## Quick start
 

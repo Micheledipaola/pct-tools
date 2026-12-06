@@ -1,7 +1,7 @@
 import sys; sys.path.insert(0,'.')
 import importlib, icons; importlib.reload(icons)
 from PIL import Image
-S=6; names=('APP','TOOLS','LAUNCH','DISK'); CW=32*S+20
+S=6; names=('APP','TOOLS','LAUNCH','DISK','F35','F525'); CW=32*S+20
 W=Image.new('RGB',(len(names)*CW,20*S+80),(100,100,170))
 EVEN=[(0,0,0),(255,0,0),(0,200,0),(255,255,255)]
 ODD=[(0,0,0),(0,0,255),(255,255,0),(255,255,255)]

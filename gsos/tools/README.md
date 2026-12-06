@@ -32,7 +32,12 @@ folder of the boot volume, with original icons in the IIgs Finder's
 - **GS.TRANSPORTER**: a PC monitor (white `C>` prompt on a blue screen) on an Apple II card;
 - **GST.TOOLS**: the same monitor with a wrench;
 - **launchers** (`*.PC` text files): a page with the monitor;
-- **PC hard disks** (ProDOS type `$6F`, AE's MSDOSVOL): a drive labelled `C:`.
+- **PC hard disks** (ProDOS type `$6F`, AE's MSDOSVOL): a drive labelled `C:`;
+- **floppy images** (type `$06` or `$00`): `*.720` a 3.5" disk labelled
+  `B:`, `*.360` a 5.25" disk labelled `A:`.
+
+The Finder takes the first record that matches, so a launcher's own icon
+(a record with its exact name) will go before the `*.PC` one.
 
 The icons are drawn as shapes in `icons.py`; `preview.py` shows them
 enlarged as the Finder draws them (an icon pixel is two 640-mode dots:
