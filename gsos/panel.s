@@ -80,14 +80,50 @@ pnkey    sep #$20
 
 * act on pn_key
 pndo     stz pn_close
-         lda pn_about           ; the About page: any key goes back
-         beq :ed
-         stz pn_about
+         lda pn_about           ; the About screen: Esc back to the PC,
+         beq :ed                ; any other key back to Settings
+         lda pn_key
+         cmp #$1B
+         bne :ab0
+         inc pn_close
+:ab0     stz pn_about
          rts
 :ed      lda pn_edit
          beq :menu
          jmp pnedit
-:menu    stz pn_msg
+:menu    lda pn_key
+         cmp #$0B               ; up arrow
+         bne :m1
+         lda pn_sel
+         beq :mr
+         dec pn_sel
+:mr      rts
+:m1      cmp #$0A               ; down arrow
+         bne :m2
+         lda pn_sel
+         cmp #PNITEMS-1
+         bcs :mr
+         inc pn_sel
+         rts
+:m2      cmp #$08               ; left or right arrow: the other screen
+         beq :tab
+         cmp #$15
+         bne :m3
+:tab     inc pn_about
+         rts
+:m3      cmp #13                ; Return, space, + or -: the selected item
+         beq :sel
+         cmp #' '
+         beq :sel
+         cmp #'+'
+         beq :sel
+         cmp #'-'
+         bne :m4
+:sel     ldx pn_sel
+         lda pnselk,x
+         and #$00FF
+         sta pn_key
+:m4      stz pn_msg
          lda pn_key
          cmp #'a'
          bcc :up
@@ -96,6 +132,9 @@ pndo     stz pn_close
          and #$DF               ; upper case
 :up      cmp #$1B
          beq :close
+         cmp #'D'
+         bne *+5
+         jmp :d2
          cmp #'1'
          bne *+5
          jmp :disk
@@ -140,6 +179,20 @@ pndo     stz pn_close
          inc pn_close
          rts
 :ab      inc pn_about
+         rts
+:d2      lda #6                 ; D:'s path to edit
+         sta pn_tgt
+         ldx #0
+         sep #$20
+:d2c     cpx hd2name
+         bcs :d2d
+         lda hd2n_s,x
+         sta pn_line,x
+         inx
+         bra :d2c
+:d2d     rep #$20
+         stx pn_len
+         inc pn_edit
          rts
 :fla     ldy #0                 ; a floppy's path to edit
          lda #2
@@ -276,7 +329,8 @@ pndo     stz pn_close
 * the line editor for the disk path
 pnedit   lda pn_key
          cmp #$1B               ; Esc: as it was
-         beq :off
+         bne *+5
+         jmp :off
          cmp #13                ; Return: take it
          beq :ok
          cmp #$7F
@@ -299,7 +353,23 @@ pnedit   lda pn_key
          rts
 :ok      lda pn_tgt
          beq :okd
+         cmp #6
+         beq :okd2
          jmp :okf
+:okd2    ldx #0                 ; D: (an empty path: no D:)
+         sep #$20
+:c2      cpx pn_len
+         bcs :c2d
+         lda pn_line,x
+         sta hd2n_s,x
+         inx
+         bra :c2
+:c2d     rep #$20
+         stx hd2name
+         lda #m_pnext
+         sta pn_msg
+         stz pn_edit
+         rts
 :okd     lda pn_len
          beq :off
          ldx #0
@@ -346,272 +416,571 @@ pnedit   lda pn_key
          stz pn_edit
          rts
 
-* ---- the panel's text ----
-pnbuild  ldy #0                 ; clear: grey spaces
-         lda #$0720
-:cl      sta [8],y
+* ---- the panel's text, like a PC BIOS setup ----
+* Blue bars at the top (title, the two screens' tabs) and the bottom, a
+* grey frame between: on the left the settings, on the right the help for
+* the selected one and the keys. A text row has 4 colours at most: grey,
+* blue, white.
+pnbuild  ldy #0                 ; blue bars, grey inside
+         lda #$1F20
+:c1      sta [8],y
          iny
          iny
-         cpy #4000
-         bcc :cl
+         cpy #2*PNROWB
+         bcc :c1
+         lda #$7120
+:c2      sta [8],y
+         iny
+         iny
+         cpy #24*PNROWB
+         bcc :c2
+         lda #$1F20
+:c3      sta [8],y
+         iny
+         iny
+         cpy #25*PNROWB
+         bcc :c3
+         lda #$1F
+         sta pn_attr
+         ldx #m_pntitle
+         ldy #PNTITLEC*2
+         jsr pnstr
+         ldx #m_pncopy
+         ldy #24*PNROWB+2
+         jsr pnstr
+         ldx #m_pntab1
+         ldy #1*PNROWB+4
+         jsr pnstr
+         ldx #m_pntab2
+         ldy #1*PNROWB+24
+         jsr pnstr
+         ldy #1*PNROWB+4        ; the screen in use: its tab grey
+         ldx #10
+         lda pn_about
+         beq :t1
+         ldy #1*PNROWB+24
+         ldx #7
+:t1      lda #$71
+         jsr pnhl
+         jsr pnframe
+         lda #$71
+         sta pn_attr
          lda pn_about
          beq :main
          jmp pnabout
-:main    lda #$7020             ; title bar, inverse
-         ldy #0
-:tb      sta [8],y
-         iny
-         iny
-         cpy #PNROWB
-         bcc :tb
-         lda #$70
-         sta pn_attr
-         ldx #m_pntitle
-         ldy #0*PNROWB+2
+:main    ldx #m_pnpct           ; information
+         ldy #3*PNROWB+6
          jsr pnstr
-         lda #$0F
-         sta pn_attr
-         ldx #m_pnname
-         ldy #2*PNROWB+2
+         ldx #m_pnslot
+         ldy #3*PNROWB+48
          jsr pnstr
-         lda #$07
-         sta pn_attr
-         ldx #m_pncopy
-         ldy #3*PNROWB+2
+         lda slot
+         ora #$7130
+         sta [8],y
+         ldx #m_pnemsu
+         ldy #4*PNROWB+6
          jsr pnstr
-         ldx #m_pn1
-         ldy #5*PNROWB+4
+         ldx #m_pnoff
+         lda ems_n
+         beq :eu
+         asl
+         asl
+         asl
+         asl
+         jsr emsdec
+         ldx #ems_s
+:eu      ldy #4*PNROWB+48
          jsr pnstr
-         ldx #m_pn2
-         ldy #6*PNROWB+4
+         ldx #0                 ; the settings' names
+:lb      phx
+         lda pnlab,x
+         pha
+         lda pnselo,x
+         clc
+         adc #6
+         tay
+         plx
          jsr pnstr
-         ldx #m_pn3
-         ldy #7*PNROWB+4
-         jsr pnstr
-         ldx #m_pn4
-         ldy #8*PNROWB+4
-         jsr pnstr
-         ldx #m_pn5
-         ldy #9*PNROWB+4
-         jsr pnstr
-         ldx #m_pn6
-         ldy #10*PNROWB+4
-         jsr pnstr
-         ldx #m_pn7
-         ldy #11*PNROWB+4
-         jsr pnstr
-         ldx #m_pn8
-         ldy #12*PNROWB+4
-         jsr pnstr
-         ldx #m_pn9
-         ldy #13*PNROWB+4
-         jsr pnstr
-         ldx #m_pnS
-         ldy #14*PNROWB+4
-         jsr pnstr
-         ldx #m_pnR
-         ldy #15*PNROWB+4
-         jsr pnstr
-         ldx #m_pnA
-         ldy #16*PNROWB+4
-         jsr pnstr
-         ldx #m_pnQ
-         ldy #17*PNROWB+4
-         jsr pnstr
-         ldx #m_pnE
-         ldy #18*PNROWB+4
-         jsr pnstr
-         lda #$0F                ; the values, bright
-         sta pn_attr
-         ldx #hdn_s             ; 1: the disk path
+         plx
+         inx
+         inx
+         cpx #PNITEMS*2
+         bcc :lb
+         ldy #6*PNROWB+48       ; their values
+         ldx #hdn_s
          lda hdname
-         ldy #5*PNROWB+80
-         jsr pnstrn
-         ldx #fdpa+2            ; 6, 7: the floppy images
+         jsr pnpath
+         ldy #7*PNROWB+48
+         ldx #hd2n_s
+         lda hd2name
+         jsr pnpath
+         ldy #8*PNROWB+48
+         ldx #fdpa+2
          lda fdpa
-         cmp #38
-         bcc :fa
-         lda #38
-:fa      ldy #10*PNROWB+80
-         jsr pnstrn
+         jsr pnpath
+         ldy #9*PNROWB+48
          ldx #fdpb+2
          lda fdpb
-         cmp #38
-         bcc :fb
-         lda #38
-:fb      ldy #11*PNROWB+80
-         jsr pnstrn
-         lda pn_edit            ; the line being edited, over its value
-         bne :edl
-         jmp :v2
-:edl     ldx pn_tgt
-         lda pnrows,x
-         sta pn_row
-         tay                    ; clear the value's place first
-         lda #$0720
-         ldx #40
-:clv     sta [8],y
-         iny
-         iny
-         dex
-         bne :clv
-         ldx #pn_line
-         lda pn_len
-         ldy pn_row
-         jsr pnstrn
-         lda pn_len             ; the cursor: an inverse space
-         asl
-         clc
-         adc pn_row
-         tay
-         lda #$7020
-         sta [8],y
-         lda #$07
-         sta pn_attr
-         ldx #m_pnedit
-         ldy #19*PNROWB+4
-         jsr pnstr
-         lda #$0F
-         sta pn_attr
-:v2      lda cf_eth             ; 2: the network
-         bne :es
-         ldx #m_pnoff
-         ldy #6*PNROWB+80
-         jsr pnstr
-         bra :v3
-:es      ldx #m_pnslot
-         ldy #6*PNROWB+80
-         jsr pnstr
-         lda cf_eth
-         ora #$0F30
-         ldy #6*PNROWB+80+10
-         sta [8],y
-:v3      ldx #m_pnon            ; 3: the speaker
+         jsr pnpath
+         ldx #m_pnoff           ; EMS from the next start
+         lda ems_kb
+         beq :v4
+         ldx #m_pnauto8
+         cmp #$FFFF
+         beq :v4
+         jsr emsdec
+         ldx #ems_s
+:v4      ldy #10*PNROWB+48
+         jsr pnsval
+         ldx #m_pnon
          lda spk_off
-         beq :v3a
+         beq :v5
          ldx #m_pnoff
-:v3a     ldy #7*PNROWB+80
-         jsr pnstr
-         lda lp_mode            ; 4: the printer
-         bne :v4a
+:v5      ldy #11*PNROWB+48
+         jsr pnsval
          ldx #m_pnoff
-         ldy #8*PNROWB+80
-         jsr pnstr
-         bra :v5
-:v4a     cmp #2
-         beq :v4p
+         lda comp_on
+         beq :v6
+         ldx #m_pnauto8
+         cmp #1
+         beq :v6
+         ldx #m_pnon
+:v6      ldy #12*PNROWB+48
+         jsr pnsval
+         ldy #13*PNROWB+48      ; the printer
+         lda lp_mode
+         bne :v7a
+         ldx #m_pnoff
+         jsr pnsval
+         bra :v8
+:v7a     cmp #2
+         bne :v7f
+         ldx #m_pnpp
+         jsr pnsval
+         bra :v8
+:v7f     jsr pnlb
          ldx #m_pnfile
-         ldy #8*PNROWB+80
          jsr pnstr
          ldx #lpp_s
          lda lp_path
-         cmp #35
-         bcc :v4n
-         lda #35
-:v4n     jsr pnstrn
-         bra :v5
-:v4p     ldx #m_pnpp
-         ldy #8*PNROWB+80
-         jsr pnstr
-:v5      ldx #m_pnoff           ; 5: COM1
+         cmp #21
+         bcc :v7n
+         lda #21
+:v7n     jsr pnstrn
+         jsr pnrb
+:v8      ldx #m_pnoff           ; COM1
          lda c1_on
-         beq :v5a
+         beq :v8a
          ldx #m_pnmp
          lda c1_ch
-         beq :v5a
+         beq :v8a
          ldx #m_pnpp
-:v5a     ldy #9*PNROWB+80
+:v8a     ldy #14*PNROWB+48
+         jsr pnsval
+         ldy #15*PNROWB+48      ; the network card
+         lda cf_eth
+         bne :v9s
+         ldx #m_pnoff
+         jsr pnsval
+         bra :help
+:v9s     jsr pnlb
+         ldx #m_pnslot
          jsr pnstr
-         ldx #m_pnoff           ; 8: EMS (from the next start)
-         lda ems_kb
-         beq :v8
-         ldx #m_pnauto8
-         cmp #$FFFF
-         beq :v8
-         jsr emsdec
-         ldx #ems_s
-:v8      ldy #12*PNROWB+80
-         jsr pnstr
-         lda ems_n              ; in use now, if not the same
+         lda cf_eth
+         ora #$0030
+         jsr pnch
+         jsr pnrb
+:help    lda #3                 ; the help, on the right
+         sta pw_r
+         lda #55
+         sta pw_c
+         lda #24
+         sta pw_w
+         lda #12
+         sta pw_h
+         ldx #m_pnedit
+         lda pn_edit
+         bne :h1
+         lda pn_sel
          asl
-         asl
-         asl
-         asl
-         cmp ems_kb
-         beq :v8d
-         jsr emsdec
-         ldx #m_pnnow
-         ldy #12*PNROWB+92
-         jsr pnstr
-         ldx #ems_s
-         jsr pnstr
-         ldx #m_pnrp
-         jsr pnstr
-:v8d     ldx #m_pnoff           ; 9: composite colours
-         lda comp_on
-         beq :v9
-         ldx #m_pnauto
-         cmp #1
-         beq :v9
-         ldx #m_pnon
-:v9      ldy #13*PNROWB+80
-         jsr pnstr
-         lda #$07
-         sta pn_attr
-         lda pn_msg             ; the last message
-         beq :r
          tax
-         ldy #21*PNROWB+4
+         lda pnhelp,x
+         tax
+:h1      jsr pnwrap
+         ldx #0                 ; the keys
+         ldy #16*PNROWB+110
+:lg      phx
+         phy
+         lda pnleg,x
+         tax
          jsr pnstr
+         pla
+         clc
+         adc #PNROWB
+         tay
+         plx
+         inx
+         inx
+         cpx #14
+         bcc :lg
+         lda pn_sel             ; the selected setting: white on blue
+         asl
+         tax
+         lda pnselo,x
+         clc
+         adc #2
+         tay
+         ldx #52
+         lda #$1F
+         jsr pnhl
+         lda pn_edit
+         bne :ed
+         lda pn_msg             ; the last message, under the settings
+         beq :r
+         ldx #21
+         stx pw_r
+         ldx #2
+         stx pw_c
+         ldx #50
+         stx pw_w
+         ldx #2
+         stx pw_h
+         tax
+         jsr pnwrap
          lda pn_err
          beq :r
          stz pn_err
          lda pn_errn            ; error number in hex after it
          jsr pnhex
 :r       rts
+:ed      lda #$1F20             ; the path being typed: 2 lines of 50
+         ldy #21*PNROWB+4
+         ldx #50
+:f1      sta [8],y
+         iny
+         iny
+         dex
+         bne :f1
+         ldy #22*PNROWB+4
+         ldx #50
+:f2      sta [8],y
+         iny
+         iny
+         dex
+         bne :f2
+         ldx #0
+         ldy #21*PNROWB+4
+:ec      cpx pn_len
+         bcs :cur
+         cpx #50
+         bne :e1
+         ldy #22*PNROWB+4
+:e1      lda pn_line,x
+         and #$00FF
+         ora #$1F00
+         sta [8],y
+         iny
+         iny
+         inx
+         bra :ec
+:cur     cpx #50
+         bne :e2
+         ldy #22*PNROWB+4
+:e2      lda #$7120             ; the cursor
+         sta [8],y
+         rts
 
-pnabout  lda #$0F
-         sta pn_attr
-         ldx #m_ab1
-         ldy #3*PNROWB+8
+* the frame: rows 2-23; on the Settings screen also the line between the
+* two sides (column 53) and the lines over the keys and the message
+pnframe  ldy #2*PNROWB
+         lda #$71DA
+         sta [8],y
+         lda #$71C4
+         ldx #78
+:t       iny
+         iny
+         sta [8],y
+         dex
+         bne :t
+         iny
+         iny
+         lda #$71BF
+         sta [8],y
+         ldy #23*PNROWB
+         lda #$71C0
+         sta [8],y
+         lda #$71C4
+         ldx #78
+:b       iny
+         iny
+         sta [8],y
+         dex
+         bne :b
+         iny
+         iny
+         lda #$71D9
+         sta [8],y
+         ldy #3*PNROWB
+:s       lda #$71B3
+         sta [8],y
+         tya
+         clc
+         adc #158
+         tay
+         lda #$71B3
+         sta [8],y
+         tya
+         clc
+         adc #PNROWB-158
+         tay
+         cpy #23*PNROWB
+         bcc :s
+         lda pn_about
+         beq :div
+         rts
+:div     ldy #2*PNROWB+106
+         lda #$71C2
+         sta [8],y
+         ldy #23*PNROWB+106
+         lda #$71C1
+         sta [8],y
+         ldy #3*PNROWB+106
+:d       lda #$71B3
+         sta [8],y
+         tya
+         clc
+         adc #PNROWB
+         tay
+         cpy #23*PNROWB
+         bcc :d
+         ldy #15*PNROWB+106     ; over the keys
+         lda #$71C3
+         sta [8],y
+         lda #$71C4
+         ldx #25
+:h       iny
+         iny
+         sta [8],y
+         dex
+         bne :h
+         iny
+         iny
+         lda #$71B4
+         sta [8],y
+         ldy #20*PNROWB         ; over the message
+         lda #$71C3
+         sta [8],y
+         lda #$71C4
+         ldx #52
+:h2      iny
+         iny
+         sta [8],y
+         dex
+         bne :h2
+         iny
+         iny
+         lda #$71B4
+         sta [8],y
+         rts
+
+* X cells from offset Y get attribute A
+pnhl     sep #$20
+:l       iny
+         sta [8],y
+         iny
+         dex
+         bne :l
+         rep #$20
+         rts
+
+* "[" path "]": X = the characters, A = how many (0: "[none]"), Y = where
+pnpath   sta pn_len2
+         jsr pnlb
+         lda pn_len2
+         bne :p
+         ldx #m_pnnone
          jsr pnstr
-         lda #$07
-         sta pn_attr
-         ldx #m_ab2
+         bra pnrb
+:p       cmp #27
+         bcc :q
+         sec                    ; too long: "..." and its last 23
+         sbc #23
+         stx pn_n
+         clc
+         adc pn_n
+         pha
+         ldx #m_pndots
+         jsr pnstr
+         plx
+         lda #23
+:q       jsr pnstrn
+         bra pnrb
+* "[" string at X "]"
+pnsval   jsr pnlb
+         jsr pnstr
+         bra pnrb
+pnlb     lda #'['
+         bra pnch
+pnrb     lda #']'
+* one character A at Y
+pnch     sep #$20
+         sta [8],y
+         iny
+         lda pn_attr
+         sta [8],y
+         iny
+         rep #$20
+         rts
+
+* zero-ended text at X, word-wrapped in the box at row pw_r, column pw_c,
+* pw_w wide and pw_h high; Return (13) starts a new line. Y ends after it.
+pnwrap   stx pw_p
+         stz pw_x
+         stz pw_y
+         jsr pwpos
+:word    ldx pw_p
+         lda: 0,x
+         and #$00FF
+         bne *+5
+         jmp :end
+         cmp #13
+         bne :sp
+         inc pw_p
+         jsr pwnl
+         bcs :end
+         bra :word
+:sp      cmp #' '
+         bne :w
+         inc pw_p               ; a space, unless at the start of a line
+         lda pw_x
+         beq :word
+         cmp pw_w
+         bcs :word
+         lda #' '
+         jsr pwput
+         bra :word
+:w       ldy #0                 ; the word's length
+:wl      lda: 0,x
+         and #$00FF
+         beq :wd
+         cmp #' '
+         beq :wd
+         cmp #13
+         beq :wd
+         inx
+         iny
+         bra :wl
+:wd      tya
+         clc
+         adc pw_x
+         cmp pw_w
+         bcc :fit
+         beq :fit
+         lda pw_x               ; too long for this line: the next one
+         beq :fit
+         jsr pwnl
+         bcs :end
+:fit     ldx pw_p
+         lda: 0,x
+         and #$00FF
+         beq :word
+         cmp #' '
+         beq :word
+         cmp #13
+         beq :word
+         inc pw_p
+         ldx pw_x               ; longer than a whole line: broken
+         cpx pw_w
+         bcc :fp
+         pha
+         jsr pwnl
+         pla
+         bcs :end
+:fp      jsr pwput
+         bra :fit
+:end     ldy pw_o
+         rts
+pwput    sep #$20
+         ldy pw_o
+         sta [8],y
+         iny
+         lda pn_attr
+         sta [8],y
+         iny
+         rep #$20
+         sty pw_o
+         inc pw_x
+         rts
+pwnl     stz pw_x               ; C set if the box is full
+         inc pw_y
+         lda pw_y
+         cmp pw_h
+         bcs :r
+         jsr pwpos
+         clc
+:r       rts
+pwpos    lda pw_r               ; (pw_r + pw_y) * 160 + pw_c * 2
+         clc
+         adc pw_y
+         asl
+         asl
+         asl
+         asl
+         asl
+         sta pw_o
+         asl
+         asl
+         clc
+         adc pw_o
+         sta pw_o
+         lda pw_c
+         asl
+         clc
+         adc pw_o
+         sta pw_o
+         rts
+
+pnabout  ldx #m_ab1
          ldy #4*PNROWB+8
          jsr pnstr
-         ldx #m_ab3
+         ldx #m_ab2
          ldy #5*PNROWB+8
          jsr pnstr
-         ldx #m_ab4
-         ldy #7*PNROWB+8
+         ldx #m_ab3
+         ldy #6*PNROWB+8
          jsr pnstr
-         ldx #m_ab5
+         ldx #m_ab4
          ldy #8*PNROWB+8
          jsr pnstr
-         ldx #m_ab6
+         ldx #m_ab5
          ldy #9*PNROWB+8
          jsr pnstr
-         ldx #m_ab7
-         ldy #11*PNROWB+8
+         ldx #m_ab6
+         ldy #10*PNROWB+8
          jsr pnstr
-         ldx #m_ab8
+         ldx #m_ab7
          ldy #12*PNROWB+8
          jsr pnstr
-         ldx #m_ab9
+         ldx #m_ab8
          ldy #13*PNROWB+8
          jsr pnstr
-         ldx #hw_s
+         ldx #m_ab9
+         ldy #14*PNROWB+8
+         jsr pnstr
+         ldx #m_ab9b
          ldy #15*PNROWB+8
+         jsr pnstr
+         ldx #hw_s
+         ldy #17*PNROWB+8
          jsr pnstr
          lda hwx                ; the AppleSqueezer, if there is one
          clc
          adc #hw_s
          tax
-         ldy #16*PNROWB+8
+         ldy #18*PNROWB+8
          jsr pnstr
          ldx #m_ab10
-         ldy #18*PNROWB+8
+         ldy #21*PNROWB+8
          jsr pnstr
          rts
 
@@ -660,7 +1029,7 @@ pnhex    sta pn_n
          bcc :n
          adc #6
 :n       adc #'0'
-         ora #$0700
+         ora #$7100
          sta [8],y
          iny
          iny
@@ -956,7 +1325,16 @@ pn_len   dw 0
 pn_line  ds 100
 pn_tgt   dw 0                   ; 0 the hard disk, 2 A:, 4 B:
 pn_row   dw 0
-pnrows   dw 5*PNROWB+80,10*PNROWB+80,11*PNROWB+80
+pn_sel   dw 0
+pn_len2  dw 0
+pw_p     dw 0
+pw_x     dw 0
+pw_y     dw 0
+pw_r     dw 0
+pw_c     dw 0
+pw_w     dw 0
+pw_h     dw 0
+pw_o     dw 0
 cf_eth   dw 0
 spk_off  dw 0
 cfdp     dw 1
@@ -977,22 +1355,71 @@ cfw_req  adrl 0
 cfg_head asc '# GST.CONFIG - written by GS Transporter (Open Apple-Esc changes it)',0D,00
 kw_spk   asc 'SPEAKER ',00
 m_off    asc 'OFF',00
-m_pntitle asc 'GS Transporter 0.6 - Settings',00
-m_pnname asc 'GS Transporter - the PC Transporter under GS/OS',00
+m_pntitle asc 'GS Transporter 0.6 Setup',00
+PNTITLEC = 28
 m_pncopy asc '(C) 2026 Michele Di Paola - MIT License - github.com/Micheledipaola/pct-tools',00
-m_pn1    asc '1   Hard disk image (DISK)',00
-m_pn2    asc '2   Network card for Ether (ETHER)',00
-m_pn3    asc '3   PC speaker',00
-m_pn4    asc '4   Printer, LPT1 (PRINTER)',00
-m_pn5    asc '5   Serial port, COM1 (COM1)',00
-m_pn6    asc '6   Floppy A: image (FLOPPYA)',00
-m_pn7    asc '7   Floppy B: image (FLOPPYB)',00
-m_pn8    asc '8   EMS memory in the IIgs (EMS)',00
-m_pn9    asc '9   CGA composite colours (COMPOSITE)',00
+m_pntab1 asc ' Settings ',00
+m_pntab2 asc ' About ',00
+m_pnpct  asc 'PC Transporter',00
+m_pnemsu asc 'EMS memory in use',00
+m_pnnone asc 'none',00
+m_pndots asc '...',00
 m_pnauto8 asc 'auto',00
-m_pnauto asc 'auto (640 x 200 with colour burst)',00
-m_pnnow  asc '(now ',00
-m_pnrp   asc ')',00
+* the settings: names, rows (offsets), keys (as typed), help
+PNITEMS  = 13
+pnlab    dw m_pl0,m_pl1,m_pl2,m_pl3,m_pl4,m_pl5,m_pl6,m_pl7,m_pl8,m_pl9
+         dw m_pl10,m_pl11,m_pl12
+pnselo   dw 6*PNROWB,7*PNROWB,8*PNROWB,9*PNROWB,10*PNROWB,11*PNROWB
+         dw 12*PNROWB,13*PNROWB,14*PNROWB,15*PNROWB
+         dw 17*PNROWB,18*PNROWB,19*PNROWB
+pnselk   asc '1D67839452SRQ'
+         dfb 0
+pnhelp   dw m_ph0,m_ph1,m_ph2,m_ph3,m_ph4,m_ph5,m_ph6,m_ph7,m_ph8,m_ph9
+         dw m_ph10,m_ph11,m_ph12
+pnleg    dw m_pk1,m_pk2,m_pk3,m_pk4,m_pk5,m_pk6,m_pk7
+m_pl0    asc 'Hard disk C:',00
+m_pl1    asc 'Hard disk D:',00
+m_pl2    asc 'Floppy A:',00
+m_pl3    asc 'Floppy B:',00
+m_pl4    asc 'EMS memory',00
+m_pl5    asc 'PC speaker',00
+m_pl6    asc 'Composite colours',00
+m_pl7    asc 'Printer (LPT1)',00
+m_pl8    asc 'Serial port (COM1)',00
+m_pl9    asc 'Network card (Ether)',00
+m_pl10   asc 'Save settings',00
+m_pl11   asc 'Restart the PC',00
+m_pl12   asc 'Quit GS Transporter',00
+m_ph0    asc 'The hard disk image the PC starts from (DISK). Return, then type its ProDOS path.',0D,0D
+         asc 'Changes at the next start.',00
+m_ph1    asc 'A second hard disk image, D: (DISK2). Return, then type its path; an empty path: no D:.',0D,0D
+         asc 'Changes at the next start.',00
+m_ph2    asc 'The 360K or 720K image used as floppy A: (FLOPPYA). Return, then type its path.',0D,0D
+         asc 'Changes at once; for another size restart the PC.',00
+m_ph3    asc 'The 360K or 720K image used as floppy B: (FLOPPYB). Return, then type its path.',0D,0D
+         asc 'Changes at once; for another size restart the PC.',00
+m_ph4    asc 'Expanded memory in the IIgs RAM, for PCTEMS.SYS (EMS): off, auto or a size.',0D,0D
+         asc 'Changes at the next start.',00
+m_ph5    asc 'The PC speaker, played by the IIgs: on or off.',0D,0D
+         asc 'Changes at once.',00
+m_ph6    asc 'CGA 640 x 200 graphics shown in colour, like on a composite monitor (COMPOSITE): off, auto (with colour burst) or on.',00
+m_ph7    asc 'LPT1 (PRINTER): off, into a file, or out of the IIgs printer port.',00
+m_ph8    asc 'COM1: off, on the IIgs modem port or on the printer port.',0D,0D
+         asc 'Restart the PC so that DOS finds it.',00
+m_ph9    asc 'The network card in the IIgs for the Ether bridge and PCTPKT (ETHER): its slot, or off.',0D,0D
+         asc 'Changes at the next start.',00
+m_ph10   asc 'Write these settings in GST.CONFIG, next to GS Transporter.',00
+m_ph11   asc 'Control-Alt-Delete to the PC, then back to it.',00
+m_ph12   asc 'Leave GS Transporter and go back to GS/OS.',00
+m_pk1    dfb $18,$19
+         asc '     Select item',00
+m_pk2    dfb $1B,$1A
+         asc '     Select screen',00
+m_pk3    asc 'Return Change',00
+m_pk4    asc 'S      Save',00
+m_pk5    asc 'R      Restart the PC',00
+m_pk6    asc 'Q      Quit',00
+m_pk7    asc 'Esc    Back to the PC',00
 m_pnems  asc 'Save, then start GS Transporter again: the EMS size changes then.',00
 emssteps dw 0,$FFFF,512,1024,2048,4096,8192,12288
 m_pnfl   asc 'Floppy changed. Another size (360K/720K): restart the PC (R).',00
@@ -1000,12 +1427,8 @@ m_pnfile asc 'file ',00
 m_pnpp   asc 'printer port',00
 m_pnmp   asc 'modem port',00
 m_pncom  asc 'Restart the PC (R) so that DOS finds COM1.',00
-m_pnS    asc 'S   Save these settings in GST.CONFIG',00
-m_pnR    asc 'R   Restart the PC (Control-Alt-Delete)',00
-m_pnA    asc 'A   About GS Transporter',00
-m_pnQ    asc 'Q   Quit GS Transporter',00
-m_pnE    asc 'Esc Back to the PC',00
-m_pnedit asc 'Type the path of the image, then Return (Esc: leave it as it was).',00
+m_pnedit asc 'Type the ProDOS path of the image (below), then Return.',0D,0D
+         asc 'Esc: leave it as it was.',00
 m_pnoff  asc 'off',00
 m_pnon   asc 'on',00
 m_pnslot asc 'slot ',00
@@ -1015,10 +1438,11 @@ m_pnserr asc 'GST.CONFIG could not be written. GS/OS error $',00
 m_ab1    asc 'GS Transporter 0.6 - the PC Transporter under GS/OS',00
 m_ab2    asc '(C) 2026 Michele Di Paola',00
 m_ab3    asc 'MIT License - github.com/Micheledipaola/pct-tools',00
-m_ab4    asc 'Runs MS-DOS on the Applied Engineering PC Transporter in place of',00
-m_ab5    asc 'AEPC.SYSTEM: hard disk, screen, keyboard, mouse, clock, shared',00
-m_ab6    asc 'folders (PRODRIVE) and the network (Ether + PCTPKT).',00
-m_ab7    asc 'Thanks to Applied Engineering for the PC Transporter, to Daniel',00
-m_ab8    asc 'Hepper for font8x8 (public domain, the screen font) and to',00
-m_ab9    asc 'Michael Brutman for mTCP.',00
-m_ab10   asc 'Press any key.',00
+m_ab4    asc 'Runs MS-DOS on the Applied Engineering PC Transporter on an Apple',00
+m_ab5    asc 'IIgs, in place of AEPC.SYSTEM: hard disk, screen, keyboard, mouse,',00
+m_ab6    asc 'clock, shared folders (PRODRIVE) and the network (Ether + PCTPKT).',00
+m_ab7    asc 'Thanks to Applied Engineering for the PC Transporter, to R. Belmont',00
+m_ab8    asc 'and Peter Ferrie for its emulation in MAME, to portwally for',00
+m_ab9    asc 'EmuBuddy, to Daniel Hepper for font8x8 (public domain, the screen',00
+m_ab9b   asc 'font) and to Michael Brutman for mTCP.',00
+m_ab10   asc 'Esc: back to the PC.   Any other key: back to Settings.',00

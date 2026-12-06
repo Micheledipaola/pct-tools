@@ -3330,17 +3330,17 @@ drawbox  stz row
          sta row
 :s       stz col
          stz pc_or
-         lda #$5A
+         lda #$5F               ; the bar on the cell's left side
          jsr putc1
          lda #79
          sta col
-         lda #$5F
+         lda #$5A
          jsr putc1
          lda #$80
          sta pc_or
          inc row
          lda row
-         cmp #4
+         cmp #6                 ; a blank line over and under the text
          bcc :s
          stz col
          stz pc_or
@@ -3351,7 +3351,7 @@ drawbox  stz row
          bne :b
          lda #$80
          sta pc_or
-         lda #1
+         lda #2
          sta row
          lda #2
          sta col
@@ -3360,7 +3360,7 @@ drawbox  stz row
 * the box is done: on below it
 boxend   stz lmargin
          stz col
-         lda #5
+         lda #7
          sta row
          rts
 * one character at row, col (16-bit mode in and out; no wrap)

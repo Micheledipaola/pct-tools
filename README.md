@@ -51,8 +51,11 @@ included) and serves everything the PC asks for through GS/OS:
 - **Accelerators**: the CPU's speed is measured at start-up (stock,
   ZipGS, TransWarp GS, AppleSqueezer); a faster IIgs redraws the PC's
   screen more often. An AppleSqueezer is recognised (board and core).
-- **Settings panel** (Open Apple-Esc): disk, floppies, network, speaker,
-  printer, COM1, EMS, composite colours; save, restart the PC, quit.
+- **Settings panel** (Open Apple-Esc), laid out like a PC's BIOS setup:
+  hard disks C: and D:, floppies, EMS, speaker, composite colours,
+  printer, COM1, network; save, restart the PC, quit. Up/down arrows
+  pick a line, Return changes it (or asks for a path), left/right
+  arrows go to the About screen; help for each line on the right.
 
 Not yet: physical floppy drives, sound beyond the speaker's clicks, a
 window on the Finder's desktop, EGA/VGA (the card cannot trap memory
@@ -126,7 +129,7 @@ C: (step 2).
 | `README.TXT` | the same in short |
 
 1. In DOS: `dir b:`. If it answers with an error, open the settings
-   (Open Apple-Esc): line 7, *Floppy B: image*, must be
+   (Open Apple-Esc): the line *Floppy B:* must be
    `/GS.TRANSPORTER/DOSTOOLS.720`.
 2. `copy b:*.* c:\`
 3. **Shared folders**: first add `LASTDRIVE=Z` to `C:\CONFIG.SYS` and
@@ -138,11 +141,12 @@ C: (step 2).
    (tested on a real card: a file saved with EDIT opens in Teach).
 4. **EMS**: `edit c:\config.sys`, add the line `DEVICE=D:\PCTEMS.SYS`
    (or `C:\PCTEMS.SYS` if you copied it),
-   save. Then Open Apple-Esc, key `8` until it shows `auto` (or a size),
+   save. Then Open Apple-Esc, down arrow to *EMS memory*, Return until it
+   shows `auto` (or a size),
    `S` (save), `Q` (quit), and start GS Transporter again. In DOS, `mem` lists the
    EMS memory; `emstest` and `ems4test` should end with OK.
 5. **Network**: put the network card's slot in `GST.CONFIG` (`ETHER 4`,
-   or key 2 in the settings), restart, then `d:\net` loads PCTPKT and
+   or the Network card line in the settings), restart, then `d:\net` loads PCTPKT and
    gets an address with DHCP. mTCP's programs are in `D:\MTCP` (`PING`,
    `HTGET`, `TELNET`, `FTP`, `SNTP`, `PKTTOOL`): `ping www.brutman.com`.
    mTCP is Michael Brutman's, GNU GPL v3 (`D:\MTCP\COPYING.TXT`;
@@ -205,13 +209,13 @@ screen for each step.
    `This IIgs: CPU about ... MHz, ...K of RAM` (and the AppleSqueezer
    line if you have one), the hard disks. Then the PC's screen. Note the
    line with and without an accelerator (it is also in Open Apple-Esc,
-   `A`).
+   right arrow: the About screen).
 2. **DOS.** MS-DOS should boot from C:. Then type `dir d:`: drive D: is
    the empty `MSDOSVOL2` with a `README.TXT`.
 3. **Tools.** `copy b:*.* c:\` (drive B: is the DOSTOOLS floppy image).
 4. **EMS.** Add `DEVICE=C:\PCTEMS.SYS` to `C:\CONFIG.SYS`
-   (`edit c:\config.sys`). Then Open Apple-Esc, key `8` until it shows
-   `auto`, `S` (save), `Q` (quit), and start GS Transporter again.
+   (`edit c:\config.sys`). Then Open Apple-Esc, down arrow to
+   *EMS memory*, Return until it shows `auto`, `S` (save), `Q` (quit), and start GS Transporter again.
    Run `mem` (it should list EMS), then `emstest` and `ems4test`: both
    should end with OK.
 5. **Colours.** `coltest`: coloured text, then (a key) the 16 composite
@@ -246,12 +250,20 @@ built to use them.
 
 | Tool | EmuBuddy | Real PC Transporter |
 |---|---|---|
-| PRODRIVE | tested | not yet |
+| PRODRIVE | tested | tested (a file saved with EDIT opens in Teach) |
 | ETHER + PCTPKT with Uthernet II | tested under AEPC (DHCP, ping, HTTP) and GS Transporter (DHCP, ping) | not yet |
 | GS Transporter | phases 1-6 tested | MS-DOS and Windows 3.0 run (slot 6, AppleSqueezer, 2.8 MHz); EMS: 11 MB, EMSTEST and EMS4TEST all OK; coloured text and composite colours OK; drive D: OK |
 | PCTPKT with CoGS | written to the CoGS technical reference, not yet run | not yet |
 
 Reports from real hardware are welcome.
+
+## Thanks
+
+To Applied Engineering for the PC Transporter; to R. Belmont and Peter
+Ferrie for its emulation in MAME; to portwally for
+[EmuBuddy](https://github.com/portwally/EmuBuddy), where most of this was
+tested; to Daniel Hepper for font8x8 (public domain, the screen font);
+to Michael Brutman for mTCP.
 
 ## License
 

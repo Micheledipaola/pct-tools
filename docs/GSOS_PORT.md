@@ -15,11 +15,16 @@ Keys of GS Transporter itself:
 | Option + key | Alt + key |
 | Open Apple-Control-Q | quit GS Transporter |
 
-The **settings panel** stops the PC while it is open. It shows the hard
-disk image, the Ether slot and the PC speaker (on/off); `S` saves them in
-`GST.CONFIG`, `R` restarts the PC (Control-Alt-Delete), `A` shows the
-About page, `Q` quits, `Esc` goes back to the PC. The disk and the network
-change at the next start of GS Transporter, the speaker at once.
+The **settings panel** stops the PC while it is open. It is laid out like
+a PC's BIOS setup: blue bars, the settings on the left (hard disks C: and
+D:, floppies A: and B:, EMS, speaker, composite colours, printer, COM1,
+the Ether slot) with their values in brackets, help for the selected one
+and the keys on the right. Up/down arrows pick a line, Return (or space,
+`+`, `-`) changes it or asks for a path, left/right arrows go to the
+About screen. `S` saves in `GST.CONFIG`, `R` restarts the PC
+(Control-Alt-Delete), `Q` quits, `Esc` goes back to the PC. The disks,
+EMS and the network change at the next start of GS Transporter, the
+rest at once.
 
 Settings come from `GST.CONFIG`, a text file next to GS Transporter (in `SYSTEM`
 when GS Transporter is `START`), one per line, `#` for comments:
@@ -152,7 +157,7 @@ cutting a file short. Tested in EmuBuddy with `prodrive/RANDTEST.ASM`;
 under AEPC PRODRIVE 1.1 behaves as 1.0.
 
 **EMS in the IIgs's memory (7.5)**: with `EMS n` in `GST.CONFIG` (n in
-KB, up to 16 MB, so an AppleSqueezer's 14 MB fit; also key 8 in the settings) GS Transporter takes n KB from the
+KB, up to 16 MB, so an AppleSqueezer's 14 MB fit; also the EMS memory line in the settings) GS Transporter takes n KB from the
 Memory Manager in 16 KB blocks, and `ems/PCTEMS.SYS` (in `CONFIG.SYS`)
 gives the PC LIM EMS 4.0 on them. The card has no memory to spare, so the
 page frame is card RAM the V30 already sees: `9000-9FFF`, the top 64 KB of
@@ -201,7 +206,7 @@ RAM (7962K free)"). What changes with it:
 
 - the PC's screen is redrawn every 6 ticks below 4 MHz, every 3 (text) or
   4 (graphics) up to 10 MHz, every 2 or 3 above;
-- `EMS AUTO` (also in the settings, key 8) takes, with 4 MB free or more,
+- `EMS AUTO` (also in the settings, EMS memory line) takes, with 4 MB free or more,
   all the free memory but 2 MB (left to GS/OS), otherwise half of what is
   beyond 1 MB; at most 16 MB, in 64 KB steps. In EmuBuddy with 13.5 MB:
   11968K of EMS, `MEM` shows 12 MB, `EMSTEST` checks all 732 free pages.
