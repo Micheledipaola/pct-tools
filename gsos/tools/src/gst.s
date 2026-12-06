@@ -116,13 +116,14 @@ domenu   lda tdata              ; the item
 :3       cmp #I_ENL
          bne :4
          jmp enlarge
-:4       cmp #I_NEWLN
+:4       cmp #I_SETUP
+         bne :5
+         jmp settings
+:5       cmp #I_NEWLN
          beq :ny
          cmp #I_DIAG
          beq :ny
          cmp #I_RAM
-         beq :ny
-         cmp #I_SETUP
          beq :ny
          rts
 :ny      lda #A_NOTYET
@@ -157,6 +158,8 @@ fatal    pha                    ; no tools: a system death message,
          brk $00
 
          put disk.s
+         put settings.s
+         put setico.s
 
 * ---- data ----
 userid   dw 0

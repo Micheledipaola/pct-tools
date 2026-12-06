@@ -63,3 +63,90 @@ rPString(S['p_old'], id = 0x1002)
 rPString(S['p_big'], id = 0x1003)
 rVersion(S['version'], verUS, S['short'], S['long'], id = 1)
 rComment(S['long'] + " - MIT License", id = 1)
+rPString(S['p_pick'], id = 0x1004)
+rAlertString(al('a_cfgerr'), id = 14)
+
+# ---- Settings: a window like a Control Panel ----
+# The Control Manager templates prez lacks (edit lines, pop-ups, radios with
+# key equivalents): written out field by field. Rects are top, left, bottom,
+# right in the window. moreFlags: $1000 the proc is a number, $2000 wants
+# keys, $4000 can be the target; the low bits say a ref is a resource ID.
+import struct as _st
+from prez.base import rTextForLETextBox2
+class Ctl(rControlTemplate):
+	def __init__(self, cid, rect, proc, flag, more, fields, pc = None, **kw):
+		super().__init__(**kw)
+		self.pc = pc
+		self.cid, self.rect, self.proc, self.flag, self.more = cid, rect, proc, flag, more
+		self.fields = fields            # (struct format, value) after refCon
+	def __bytes__(self):
+		tail = b''.join(_st.pack('<' + f, v) for f, v in self.fields)
+		return _st.pack('<HI4HIHHI', self.pc or 6 + len(self.fields), self.cid, *self.rect,
+			self.proc, self.flag, self.more, 0) + tail
+	def _rez_string(self): return ''
+
+_rid = [0x2000]
+def _id():
+	_rid[0] += 1
+	return _rid[0]
+def _ps(text):
+	return rPString(text, id = _id()).get_id()
+def label(top, left, right, text, just = 0, h = 10):
+	t = rTextForLETextBox2(text, id = _id())
+	return Ctl(0x100 + _rid[0], (top, left, top + h, right), 0x81000000, 0, 0x1002,
+		[('I', t.get_id()), ('H', 0), ('h', just)], id = _id())
+EMPTY = rPString("", id = 0x1005).get_id()
+def edit(cid, top, left, right, more = 0x7002):
+	return Ctl(cid, (top, left, top + 13, right), 0x83000000, 0, more,
+		[('H', 100), ('I', EMPTY)], id = _id())
+def button(cid, top, left, right, text, flag = 0, key = 0):
+	return Ctl(cid, (top, left, top + 13, right), 0x80000000, flag, 0x3002 if key else 0x1002,
+		[('I', _ps(text)), ('I', 0)] + ([('B', key), ('B', key), ('H', 0), ('H', 0)] if key else []),
+		pc = 9 if key else None, id = _id())
+def radio(cid, top, left, right, text, family):
+	return Ctl(cid, (top, left, top + 11, right), 0x84000000, family, 0x1002,
+		[('I', _ps(text)), ('H', 0)], id = _id())
+def check(cid, top, left, right, text):
+	return Ctl(cid, (top, left, top + 11, right), 0x82000000, 0, 0x1002,
+		[('I', _ps(text)), ('H', 1)], id = _id())
+def popup(cid, top, left, right, tw, title, items, first):
+	m = rMenu(title, *[rMenuItem(t, itemID = first + i) for i, t in enumerate(items)],
+		menuID = cid, id = _id())
+	return Ctl(cid, (top, left, top + 13, right), 0x87000000, 0x0040, 0x1082,
+		[('H', tw), ('I', m.get_id()), ('H', first), ('I', 0)], id = _id())
+
+globals().update(locals())      # prez runs this with separate locals
+LX, EX, EX2 = 132, 252, 556            # labels, controls, the ... buttons
+rWindParam1((24, 16, 194, 624), S['w_set'],
+	label(62, 0, 124, S['s_name'], 1),
+	label(76, 0, 124, S['s_what'], 1, 20),
+	label(8, LX, EX - 4, S['l_c']),  edit(10, 6, EX, EX2 - 6, 0xF002),
+	button(20, 6, EX2, 604, S['b_pick']),
+	label(24, LX, EX - 4, S['l_d']), edit(11, 22, EX, EX2 - 6),
+	button(21, 22, EX2, 604, S['b_pick']),
+	label(40, LX, EX - 4, S['l_a']), edit(12, 38, EX, EX2 - 6),
+	button(22, 38, EX2, 604, S['b_pick']),
+	label(56, LX, EX - 4, S['l_b']), edit(13, 54, EX, EX2 - 6),
+	button(23, 54, EX2, 604, S['b_pick']),
+	popup(30, 72, LX, 380, EX - LX, S['l_ems'],
+		[S['e_off'], S['e_auto']] + S['e_kb'], 0x301),
+	popup(31, 72, 392, 604, 118, S['l_net'],
+		[S['e_off']] + [S['n_slot'] + str(n) for n in range(1, 8)], 0x311),
+	check(40, 91, LX, 380, S['c_spk']),
+	label(108, LX, EX - 4, S['l_comp']),
+	radio(41, 107, EX, EX + 50, S['r_off'], 1),
+	radio(42, 107, EX + 58, EX + 112, S['r_auto'], 1),
+	radio(43, 107, EX + 120, EX + 166, S['r_on'], 1),
+	label(124, LX, EX - 4, S['l_prn']),
+	radio(44, 123, EX, EX + 50, S['r_off'], 2),
+	radio(45, 123, EX + 58, EX + 180, S['r_pport'], 2),
+	radio(46, 123, EX + 188, EX + 236, S['r_file'], 2),
+	edit(14, 122, EX + 240, 604),
+	label(140, LX, EX - 4, S['l_com']),
+	radio(47, 139, EX, EX + 50, S['r_off'], 3),
+	radio(48, 139, EX + 58, EX + 180, S['r_mport'], 3),
+	radio(49, 139, EX + 188, EX + 318, S['r_pport'], 3),
+	label(118, 0, 124, S['s_note'], 1, 40),
+	button(2, 156, 434, 512, S['b_cancel'], key = 0x1B),
+	button(1, 156, 524, 604, S['b_save'], flag = 1, key = 0x0D),
+	frameBits = 0x80A0, id = 1)

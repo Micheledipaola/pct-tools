@@ -14,7 +14,7 @@ one at a time.
 | Edit | Undo, Cut, Copy, Paste, Clear (for desk accessories) | done |
 | Card | Diagnostics… (finds the card, its slot, the IIgs) | planned |
 | Card | Test the Card's RAM… (like AE's PCTRAM) | planned |
-| Card | Settings… (GST.CONFIG in a dialog) | planned |
+| Card | Settings… (GST.CONFIG in a window like a Control Panel) | done |
 
 ## PC hard disks
 
@@ -32,6 +32,23 @@ older volume, `*/SYSTEM/GST.CONFIG`). Before anything is written,
 DInfo, Volume) against what the copy writes; if a copy still fails, the
 half-made files are removed.
 `disk.s` follows `../../tools/pcdisk.py` step by step.
+
+## Settings
+
+*Card → Settings…* opens a window in the style of the GS/OS Control
+Panels: the GS Transporter icon on the left, on the right the hard disks
+C: and D:, the floppies A: and B: (each with a … button that opens
+Standard File), EMS memory and the network card (pop-ups), the PC
+speaker, CGA composite colours, the printer (off, printer port or a file)
+and COM1. It reads the first `GST.CONFIG` there is: in the program's own
+folder (as GS Transporter looks), then `*/GST`, then `*/SYSTEM`; with
+none, *Save* makes one beside the program. *Save* rewrites only the
+settings that were changed: every other line, comments included, stays
+as it was; a setting with no line takes the place of its `#KEYWORD`
+comment, or goes at the end. The window is `rWindParam1 1` in
+`res/gst.prez` (edit lines, pop-ups and radio buttons are written out
+field by field there, as prez has no templates for them); the code is
+`src/settings.s`. `mkseticon.py` makes the icon at twice its size.
 
 ## Translations
 

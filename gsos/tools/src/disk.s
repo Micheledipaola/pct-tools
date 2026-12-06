@@ -1662,17 +1662,11 @@ alerts   sta aid
          rts
 
 * ---- GST.CONFIG: DISK sub0 ----
-usecfg   lda #cfname
-         sta cfopen+4
-         GSOS $2010;cfopen      ; */GST/GST.CONFIG
-         bcc :op
-         lda #cfname2
-         sta cfopen+4
-         GSOS $2010;cfopen      ; or */SYSTEM/GST.CONFIG
+usecfg   jsr cfgopen            ; 1:, */GST or */SYSTEM GST.CONFIG
          bcc :op
          jmp :no
-:op
-         lda cfref
+:op      lda cfref
+         sta cfclose+2          ; (0 would close the resource fork too)
          sta cfrref
          sta cfwref
          sta cfeofref
