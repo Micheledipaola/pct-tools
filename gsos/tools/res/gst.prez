@@ -25,7 +25,8 @@ rMenuBar(
 		menuID = 1),
 	rMenu(S['m_file'],
 		rMenuItem(S['i_newln'], "Nn", itemID = 0x0101),
-		rMenuItem(S['i_newdk'], itemID = 0x0102, divider = True),
+		rMenuItem(S['i_newdk'], itemID = 0x0102),
+		rMenuItem(S['i_enlarge'], itemID = 0x0107, divider = True),
 		rMenuItem(S['i_close'], "Ww", itemID = 255, divider = True),
 		rMenuItem(S['i_quit'], "Qq", itemID = 0x0103),
 		menuID = 2),
@@ -45,5 +46,18 @@ rMenuBar(
 
 rAlertString(S['a_about'].encode('macroman') + b'\0', id = 1)
 rAlertString(S['a_notyet'].encode('macroman') + b'\0', id = 2)
+al = lambda k, S=S: S[k].encode('macroman') + b'\0'
+rAlertString(al('a_newsize'), id = 3)
+rAlertString(al('a_ensize'), id = 4)
+rAlertString(al('a_done'), id = 5)
+rAlertString(al('a_err'), id = 6)
+rAlertString(al('a_toolong'), id = 7)
+rAlertString(al('a_notpc'), id = 8)
+rAlertString(al('a_small'), id = 9)
+rAlertString(al('a_cfgok'), id = 10)
+rAlertString(al('a_nocfg'), id = 11)
+rPString(S['p_new'], id = 0x1001)
+rPString(S['p_old'], id = 0x1002)
+rPString(S['p_big'], id = 0x1003)
 rVersion(S['version'], verUS, S['short'], S['long'], id = 1)
 rComment(S['long'] + " - MIT License", id = 1)

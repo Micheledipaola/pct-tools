@@ -1,19 +1,33 @@
 # GS Transporter Tools
 
 A GS/OS desktop application for the PC Transporter: the things AE's own
-disks did around AEPC.SYSTEM, with menus and windows. Version 0.1 is the
-skeleton; the functions come one at a time.
+disks did around AEPC.SYSTEM, with menus and windows. The functions come
+one at a time.
 
 | Menu | Item | State |
 |---|---|---|
 | Apple | About GS Transporter Tools | done |
 | File | New Launcher… (a Finder document that starts a DOS program) | next |
-| File | New Disk Image… (an empty MSDOSVOL of a chosen size) | planned |
+| File | New Disk Image… (an empty PC hard disk, 16 or 32 MB, FAT16) | done |
+| File | Enlarge Disk… (a bigger copy of a PC hard disk, 24 or 32 MB) | done |
 | File | Close, Quit | done |
 | Edit | Undo, Cut, Copy, Paste, Clear (for desk accessories) | done |
 | Card | Diagnostics… (finds the card, its slot, the IIgs) | planned |
 | Card | Test the Card's RAM… (like AE's PCTRAM) | planned |
 | Card | Settings… (GST.CONFIG in a dialog) | planned |
+
+## PC hard disks
+
+More than 16 MB is two ProDOS files, `NAME` and `NAME.2` (GS Transporter:
+`DISK path + path.2`), up to 32 MB. The files are made sparse (their
+length is set first, then only what has data is written). *Enlarge Disk*
+keeps the old disk's cluster size, so every cluster keeps its number: the
+FAT is made longer (FAT12 → FAT16 when there are 4085 clusters or more),
+then the root directory and every cluster in use are copied. Disks whose
+clusters are a single sector cannot pass 16 MB this way (their FAT would
+pass 64 KB): make a new disk and copy the files with DOS. Both end with
+*Use it as C:*, which writes `DISK …` in `*/SYSTEM/GST.CONFIG`.
+`disk.s` follows `../../tools/pcdisk.py` step by step.
 
 ## Translations
 

@@ -91,12 +91,43 @@ Open problems on the real card:
 ## GS Transporter Tools
 
 A GS/OS desktop application (`GST.TOOLS` at the root of the volume) for
-the card: diagnostics, a RAM test, launchers for DOS programs in the
-Finder, new disk images, settings. Version 0.1 has the menus and About;
-the functions follow. Its text is in the resource fork, so it can be
-translated (English and Italian). The volume also gets Finder icons
-(`ICONS/GST.ICONS`) for GS Transporter, the Tools, launchers, the PC hard
-disks and the 720K/360K floppy images. See [gsos/tools](gsos/tools/README.md).
+the card. Version 0.1 makes and enlarges the PC's hard disks (below); the
+diagnostics, the RAM test, launchers and settings follow. Its text is in
+the resource fork, so it can be translated (English and Italian). The
+volume also gets Finder icons (`ICONS/GST.ICONS`) for GS Transporter, the
+Tools, launchers, the PC hard disks and the 720K/360K floppy images. See
+[gsos/tools](gsos/tools/README.md).
+
+## Bigger hard disks (up to 32 MB)
+
+A ProDOS file holds at most 16 MB, so a bigger PC hard disk is **two
+files**, the second going on after the first, as AEPC 2.0's two-part
+drives: in `GST.CONFIG`
+
+```
+DISK /GS.TRANSPORTER/BIGVOL + /GS.TRANSPORTER/BIGVOL.2
+```
+
+(`DISK2` too). The limit is about 32 MB (963 cylinders of 4 heads and 17
+sectors: the PC's sector number has 16 bits). The files are sparse: on
+ProDOS they take only the space the PC has written.
+
+GS Transporter Tools makes them:
+
+- **File → New Disk Image…**: an empty disk of 16 or 32 MB, partitioned
+  and formatted (FAT16). It has no system: start the PC from a DOS floppy
+  and `SYS C:` if it should boot.
+- **File → Enlarge Disk…**: a bigger copy (24 or 32 MB) of a disk, with
+  all its files; the disk itself is only read. The clusters keep their
+  size and their numbers, so the folders and files are exactly as before;
+  only the FAT gets longer (FAT12 becomes FAT16) and there is more free
+  space.
+
+Both end by offering to write the new `DISK` line in
+`*/SYSTEM/GST.CONFIG` (*Use it as C:*); it counts from the next start of
+GS Transporter. A disk made by AEPC 2.0 in two parts should work the same
+way, but that has not been tried. `tools/pcdisk.py` does the same on a
+Mac or PC (new, enlarge, split).
 
 ## Quick start
 

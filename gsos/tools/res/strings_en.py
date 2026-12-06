@@ -29,5 +29,22 @@ S = {
                 "for the Applied Engineering PC Transporter on an Apple IIgs\r\r"
                 "(C) 2026 Michele Di Paola - MIT License\r"
                 "github.com/Micheledipaola/pct-tools|^#0",
- 'a_notyet':    "53|This is not ready yet: it comes in a later version.|^#0",
+ 'a_notyet':    "73|This is not ready yet: it comes in a later version.|^#0",
+
+ 'i_enlarge':   "Enlarge Disk...",
+ 'p_new':       "Save the new PC hard disk as:",
+ 'p_old':       "The PC hard disk to enlarge:",
+ 'p_big':       "Save the bigger disk as:",
+ 'a_newsize':   "84|How big should the new PC hard disk be?\r\r"
+                "More than 16 MB is two files: the name you give, and the same with .2 after it.|16 MB|^32 MB|Cancel",
+ 'a_ensize':    "84|*0 is *1 MB. Make a bigger copy of it?\r\r"
+                "The disk itself is only read. More than 16 MB is two files: the name you give, and the same with .2 after it.|24 MB|^32 MB|Cancel",
+ 'a_done':      "93|The new disk is ready:\r*0\r\r"
+                "Use it as the MS-DOS C: volume at the next start of GS Transporter?|^Use as C:|Not now",
+ 'a_err':       "72|The disk could not be made: GS/OS error $*0.|^#0",
+ 'a_toolong':   "72|For a disk of more than 16 MB the name can have 13 characters at most (the second file adds .2).|^#0",
+ 'a_notpc':     "72|*0 is not a PC hard disk that this can enlarge: no partition with a FAT file system, or one already as big as this.|^#0",
+ 'a_small':     "72|The clusters of *0 are too small to grow it past 16 MB. Make a new disk and copy the files with DOS (XCOPY).|^#0",
+ 'a_cfgok':     "73|GST.CONFIG now says:\rDISK *0\r\rIt counts from the next start of GS Transporter.|^#0",
+ 'a_nocfg':     "72|GST.CONFIG was not found in the SYSTEM folder of the startup disk. Put this line in it:\rDISK *0|^#0",
 }

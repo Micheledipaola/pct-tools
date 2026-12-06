@@ -23,6 +23,7 @@ I_QUIT   = $0103
 I_DIAG   = $0104
 I_RAM    = $0105
 I_SETUP  = $0106
+I_ENL    = $0107
 I_CLOSE  = 255
 * alerts (rAlertString IDs)
 A_ABOUT  = 1
@@ -109,9 +110,13 @@ domenu   lda tdata              ; the item
          bne :2
          inc quitflag
          rts
-:2       cmp #I_NEWLN
-         beq :ny
-         cmp #I_NEWDK
+:2       cmp #I_NEWDK
+         bne :3
+         jmp newdisk
+:3       cmp #I_ENL
+         bne :4
+         jmp enlarge
+:4       cmp #I_NEWLN
          beq :ny
          cmp #I_DIAG
          beq :ny
@@ -150,6 +155,8 @@ fatal    pha                    ; no tools: a system death message,
          pea 0
          TOOL $1503             ; SysFailMgr
          brk $00
+
+         put disk.s
 
 * ---- data ----
 userid   dw 0
