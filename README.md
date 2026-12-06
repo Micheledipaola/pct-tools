@@ -88,6 +88,16 @@ Open problems on the real card:
   while they move: the screen is copied while the PC draws on it; the next
   redraw puts it right.
 
+## GS Transporter Tools
+
+A GS/OS desktop application (`GST.TOOLS` at the root of the volume) for
+the card: diagnostics, a RAM test, launchers for DOS programs in the
+Finder, new disk images, settings. Version 0.1 has the menus and About;
+the functions follow. Its text is in the resource fork, so it can be
+translated (English and Italian). The volume also gets Finder icons
+(`ICONS/GST.ICONS`) for GS Transporter, the Tools, launchers and the PC
+hard disks. See [gsos/tools](gsos/tools/README.md).
+
 ## Quick start
 
 **Shared ProDOS folder**

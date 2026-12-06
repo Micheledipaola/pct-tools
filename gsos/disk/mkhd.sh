@@ -21,4 +21,8 @@ python3 $T/prodos_add.py $OUT /SYSTEM/GST.CONFIG 04 0000 /tmp/gs/cfg >/dev/null
 python3 $T/prodos_add.py $OUT /DOSTOOLS.720 06 0000 /home/claude/pctgs/share/DOSTOOLS.720 >/dev/null
 if [ "$1" = share ]; then python3 $T/prodos_add.py $OUT /MSDOSVOL2 6F 0000 /home/claude/pctgs/share/MSDOSVOL2 >/dev/null; fi
 if [ "$1" = share ]; then python3 $T/prodos_mkdir.py $OUT /SHARED >/dev/null; python3 $T/prodos_add.py $OUT /SHARED/README.TXT 04 0000 /home/claude/pctgs/share/SHARED_README.TXT >/dev/null; fi
+# GS Transporter Tools (a desktop application with its resource fork) and
+# the Finder's icons for GS Transporter, launchers (*.PC) and MSDOSVOL
+python3 $T/prodos_addx.py $OUT /GST.TOOLS B3 DB03 /home/claude/gst-tools/src/GST.TOOLS /home/claude/gst-tools/src/GST.TOOLS.r >/dev/null
+python3 $T/prodos_add.py $OUT /ICONS/GST.ICONS CA 0000 /home/claude/gst-tools/src/GST.ICONS >/dev/null
 echo "$OUT ok"

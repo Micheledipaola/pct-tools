@@ -21,19 +21,26 @@ for dname in dirs:
     else: raise Exception('no dir '+dname)
 for b,off in entries(key):
     st=img[off]>>4; nl=img[off]&15
-    if st in (1,2,3) and img[off+1:off+1+nl].decode()==name:
+    if st in (1,2,3,5) and img[off+1:off+1+nl].decode()==name:
         k=img[off+17]|img[off+18]<<8
-        if st==1: free(k)
-        elif st==2:
-            for i in range(256): free(w(k,i))
+        def freefork(st,k):
+            if st==1: free(k)
+            elif st==2:
+                for i in range(256): free(w(k,i))
+                free(k)
+            else:
+                for j in range(128):
+                    ib=w(k,j)
+                    if ib:
+                        for i in range(256): free(w(ib,i))
+                        free(ib)
+                free(k)
+        if st==5:                       # extended: both forks, then the key block
+            for half in (0,256):
+                o=k*512+half
+                freefork(img[o],img[o+1]|img[o+2]<<8)
             free(k)
-        else:
-            for j in range(128):
-                ib=w(k,j)
-                if ib:
-                    for i in range(256): free(w(ib,i))
-                    free(ib)
-            free(k)
+        else: freefork(st,k)
         img[off]=0
         hk=key*512+4; fc=img[hk+0x21]|img[hk+0x22]<<8; fc-=1
         img[hk+0x21]=fc&255; img[hk+0x22]=fc>>8

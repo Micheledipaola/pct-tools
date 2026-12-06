@@ -1,0 +1,49 @@
+# GS Transporter Tools - resources (prez). Build with GST_RES=<this folder>,
+# GST_LANG=en|it
+import os, runpy
+_lang = os.environ.get('GST_LANG', 'en')
+S = runpy.run_path(os.path.join(os.environ['GST_RES'], 'strings_%s.py' % _lang))['S']
+
+rToolStartup(mode640 | fFastPortAware,
+	(3, 0x0100),    # Misc Tools
+	(4, 0x0100),    # QuickDraw II
+	(5, 0x0100),    # Desk Manager
+	(6, 0x0100),    # Event Manager
+	(11, 0x0100),   # Integer Math
+	(14, 0x0100),   # Window Manager
+	(15, 0x0100),   # Menu Manager
+	(16, 0x0100),   # Control Manager
+	(18, 0x0100),   # QuickDraw II Auxiliary
+	(20, 0x0100),   # LineEdit
+	(21, 0x0100),   # Dialog Manager
+	(23, 0x0100),   # Standard File
+	id = 1)
+
+rMenuBar(
+	rMenu(S['m_apple'],
+		rMenuItem(S['i_about'], itemID = 0x0100, divider = True),
+		menuID = 1),
+	rMenu(S['m_file'],
+		rMenuItem(S['i_newln'], "Nn", itemID = 0x0101),
+		rMenuItem(S['i_newdk'], itemID = 0x0102, divider = True),
+		rMenuItem(S['i_close'], "Ww", itemID = 255, divider = True),
+		rMenuItem(S['i_quit'], "Qq", itemID = 0x0103),
+		menuID = 2),
+	rMenu(S['m_edit'],
+		rMenuItem(S['i_undo'], "Zz", itemID = 250, divider = True),
+		rMenuItem(S['i_cut'], "Xx", itemID = 251),
+		rMenuItem(S['i_copy'], "Cc", itemID = 252),
+		rMenuItem(S['i_paste'], "Vv", itemID = 253),
+		rMenuItem(S['i_clear'], itemID = 254),
+		menuID = 3),
+	rMenu(S['m_card'],
+		rMenuItem(S['i_diag'], "Dd", itemID = 0x0104),
+		rMenuItem(S['i_ram'], itemID = 0x0105, divider = True),
+		rMenuItem(S['i_setup'], itemID = 0x0106),
+		menuID = 4),
+	id = 1)
+
+rAlertString(S['a_about'].encode('macroman') + b'\0', id = 1)
+rAlertString(S['a_notyet'].encode('macroman') + b'\0', id = 2)
+rVersion(S['version'], verUS, S['short'], S['long'], id = 1)
+rComment(S['long'] + " - MIT License", id = 1)
