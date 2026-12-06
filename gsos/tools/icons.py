@@ -116,7 +116,7 @@ def floppy525():  # a 360K image: a 5.25" disk labelled A:
             if 1.6 < d <= 3.2: c[y][x] = '.'
     box(c, 12, 15, 13, 19, '.')             # the read slot
     box(c, 6, 11, 6, 11, '.')               # the index hole
-    rect(c, 5, 1, 15, 7, fill='.')          # the label
+    rect(c, 5, 1, 20, 7, fill='.')          # the label, as far from both sides
     text(c, 7, 2, 'A:', 'r')
     c[3][22] = ' '; c[4][22] = ' '          # the write-protect notch
     return rows(c)
