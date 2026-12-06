@@ -37,8 +37,8 @@ S = {
  'p_big':       "Save the bigger disk as:",
  'a_newsize':   "84|How big should the new PC hard disk be?\r\r"
                 "More than 16 MB is two files: the name you give, and the same with .2 after it.|16 MB|^32 MB|Cancel",
- 'a_ensize':    "84|*0 is *1 MB, with *2 MB in use. Make a bigger copy of it?\r\r"
-                "The copy needs *2 MB free where you save it. The disk itself is only read. More than 16 MB is two files: the name you give, and the same with .2 after it.|24 MB|^32 MB|Cancel",
+ 'a_ensize':    "94|*0 is *1 MB, with *2 MB in use. Make a bigger copy of it?\r\r"
+                "The copy needs *2 MB free; the disk itself is only read. It can take a VERY LONG TIME (minutes on a real IIgs): do not turn off until the watch cursor goes away.|24 MB|^32 MB|Cancel",
  'a_full':      "72|There is not enough room there: the copy needs about *0 MB free. What was written has been removed.|^#0",
  'a_done':      "93|The new disk is ready:\r*0\r\r"
                 "Use it as the MS-DOS C: volume at the next start of GS Transporter?|^Use as C:|Not now",

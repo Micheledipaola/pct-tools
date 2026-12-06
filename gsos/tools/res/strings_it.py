@@ -32,8 +32,8 @@ S = {
  'p_big':       "Salva il disco ingrandito come:",
  'a_newsize':   "84|Quanto deve essere grande il nuovo disco rigido del PC?\r\r"
                 "Oltre 16 MB sono due file: il nome che scegli e lo stesso con .2 in fondo.|16 MB|^32 MB|Annulla",
- 'a_ensize':    "84|*0 e' di *1 MB, di cui *2 MB occupati. Ne faccio una copia piu' grande?\r\r"
-                "La copia richiede *2 MB liberi dove la salvi. Il disco originale viene solo letto. Oltre 16 MB sono due file: il nome che scegli e lo stesso con .2 in fondo.|24 MB|^32 MB|Annulla",
+ 'a_ensize':    "94|*0: *1 MB, *2 MB occupati. Ne faccio una copia piu' grande?\r\r"
+                "Servono *2 MB liberi; il disco originale viene solo letto. Puo' durare MOLTO TEMPO (minuti sulla macchina vera): non spegnere finche' c'e' il cursore a orologio.|24 MB|^32 MB|Annulla",
  'a_full':      "72|Non c'e' abbastanza spazio li': la copia richiede circa *0 MB liberi. Quello che era stato scritto e' stato cancellato.|^#0",
  'a_done':      "93|Il nuovo disco e' pronto:\r*0\r\r"
                 "Lo uso come volume C: di MS-DOS dal prossimo avvio di GS Transporter?|^Usalo come C:|Non ora",
