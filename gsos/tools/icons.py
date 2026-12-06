@@ -6,7 +6,7 @@
 W, H = 26, 20
 # an icon pixel is two 640-mode dots: the first black/red/green/white,
 # the second black/blue/yellow/white
-COLOURS = {'#': 0x0, '.': 0xF, 'b': 0xD, 'T': 0x0, 'y': 0xE, 'Y': 0x2, 'r': 0x4,
+COLOURS = {'#': 0x0, '.': 0xF, 'b': 0x1, 'T': 0xF, 'y': 0xE, 'Y': 0x2, 'r': 0x4,
            'o': 0x6, 'g': 0x8, 'G': 0xB, 'k': 0x3, 'L': 0xD}
 def canvas(w=W, h=H): return [[' ']*w for _ in range(h)]
 def rect(c, x0, y0, x1, y1, fill='.', edge='#'):

@@ -29,7 +29,7 @@ does not change.
 folder of the boot volume, with original icons in the IIgs Finder's
 640-mode colours:
 
-- **GS.TRANSPORTER**: a PC monitor (light blue screen, `C>` prompt) on an Apple II card;
+- **GS.TRANSPORTER**: a PC monitor (white `C>` prompt on a blue screen) on an Apple II card;
 - **GST.TOOLS**: the same monitor with a wrench;
 - **launchers** (`*.PC` text files): a page with the monitor;
 - **PC hard disks** (ProDOS type `$6F`, AE's MSDOSVOL): a drive labelled `C:`.
