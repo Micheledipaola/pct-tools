@@ -1374,9 +1374,9 @@ m_pl9    asc 'Network card (Ether)',00
 m_pl10   asc 'Save settings',00
 m_pl11   asc 'Restart the PC',00
 m_pl12   asc 'Quit GS Transporter',00
-m_ph0    asc 'The hard disk image the PC starts from (DISK). Return, then type its ProDOS path.',0D,0D
+m_ph0    asc 'The hard disk image the PC starts from (DISK). Return, then type its ProDOS path; a disk in two files: path + path2.',0D,0D
          asc 'Changes at the next start.',00
-m_ph1    asc 'A second hard disk image, D: (DISK2). Return, then type its path; an empty path: no D:.',0D,0D
+m_ph1    asc 'A second hard disk, D: (DISK2). Return, then its path (or path + path2); empty: no D:.',0D,0D
          asc 'Changes at the next start.',00
 m_ph2    asc 'The 360K or 720K image used as floppy A: (FLOPPYA). Return, then type its path.',0D,0D
          asc 'Changes at once; for another size restart the PC.',00

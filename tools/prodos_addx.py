@@ -6,11 +6,12 @@ parts=sys.argv[2].strip('/').upper().split('/'); name=parts[-1]; dirs=parts[:-1]
 ft=int(sys.argv[3],16); aux=int(sys.argv[4],16)
 data=open(sys.argv[5],'rb').read(); rsrc=open(sys.argv[6],'rb').read()
 total=img[2*512+0x29]|img[2*512+0x2a]<<8; bmp=img[2*512+0x27]|img[2*512+0x28]<<8
+_next=[0]
 def alloc():
-    for b in range(total):
+    for b in range(_next[0],total):
         o=bmp*512+b//8; bit=0x80>>(b%8)
         if img[o]&bit:
-            img[o]&=~bit; img[b*512:b*512+512]=bytes(512); return b
+            img[o]&=~bit; img[b*512:b*512+512]=bytes(512); _next[0]=b+1; return b
     raise Exception("full")
 def entries(key):
     b=key; first=True

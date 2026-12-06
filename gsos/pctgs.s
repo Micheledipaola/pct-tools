@@ -2722,32 +2722,126 @@ crow     dw 0
 
 * ---------------- hard disk ----------------
 
-* open the volume file, size -> last cylinder (4 heads, 17 sectors)
-hdopen   GSOS $2010;hdopenp     ; OpenGS
+* A disk can be one file or two: "path1 + path2" (as AEPC 2.0's two-part
+* drives: the second file goes on after the first one's last sector, up to
+* 32 MB in all). SPLIT copies the line at ]1 (length word, characters) into
+* ]2 (path 1) and ]3 (path 2; length 0: none), as GS/OS strings.
+SPLIT    MAC
+         ldx #0
+         stz ]3
+:a       cpx ]1                 ; path 1: up to " + " or the end
+         bcs :e
+         lda ]1+2,x
+         and #$00FF
+         cmp #' '
+         bne :c
+         lda ]1+3,x
+         and #$00FF
+         cmp #'+'
+         bne :c
+         lda ]1+4,x
+         and #$00FF
+         cmp #' '
+         beq :2
+:c       sep #$20
+         lda ]1+2,x
+         sta ]2+2,x
+         rep #$20
+         inx
+         bra :a
+:2       stx ]2
+         inx                    ; path 2: after " + " (and more spaces)
+         inx
+         inx
+:sp      cpx ]1
+         bcs :f
+         lda ]1+2,x
+         and #$00FF
+         cmp #' '
+         bne :p2
+         inx
+         bra :sp
+:p2      ldy #0
+:b       cpx ]1
+         bcs :bd
+         sep #$20
+         lda ]1+2,x
+         sta ]3+2,y
+         rep #$20
+         inx
+         iny
+         bra :b
+:bd      sty ]3
+         bra :f
+:e       stx ]2
+:f
+         <<<
+
+* open the volume file(s), size -> last cylinder (4 heads, 17 sectors)
+hdopen   SPLIT hdname;hdp1;hdp2
+         GSOS $2010;hdopenp     ; OpenGS
          bcs :err
          lda hdref
          sta hdmarkref
          sta hdrwref
          sta hdcloseref
-         jsr hdsize
+         jsr hdblk              ; X = blocks
          bcs :err
+         stx hdb1
+         stx hdbt
+         stz hdxref
+         lda hdp2               ; a second part?
+         beq :one
+         GSOS $2010;hdxopenp
+         bcs :err
+         lda hdxref
+         jsr hdblk
+         bcs :err
+         txa
+         clc
+         adc hdbt
+         bcc :t
+         lda #$FFFF             ; (at most 65535 sectors: 32 MB)
+:t       sta hdbt
+:one     lda hdbt
+         jsr blk2cyl
          stx hdcyl              ; last cylinder
          clc
          rts
 :err     sec
          rts
 
-* DISK2: the PC's second hard disk (D:). Nothing in PCT.CONFIG: none.
+* DISK2: the PC's second hard disk (D:). Nothing in GST.CONFIG: none.
 hdopen2  stz hd2on
          lda hd2name
-         beq :r
-         ldx #m_hd2
+         bne :go
+         rts
+:go      ldx #m_hd2
          jsr puts
+         SPLIT hd2name;hd2p1;hd2p2
          GSOS $2010;hd2openp    ; OpenGS
          bcs :err
          lda hd2ref
-         jsr hdsize
+         jsr hdblk
          bcs :err
+         stx hd2b1
+         stx hd2bt
+         stz hd2xref
+         lda hd2p2
+         beq :one
+         GSOS $2010;hd2xopenp
+         bcs :err
+         lda hd2xref
+         jsr hdblk
+         bcs :err
+         txa
+         clc
+         adc hd2bt
+         bcc :t
+         lda #$FFFF
+:t       sta hd2bt
+:one     lda hd2bt
+         jsr blk2cyl
          stx hd2cyl
          inc hd2on
          ldx #m_cylh
@@ -2755,7 +2849,7 @@ hdopen2  stz hd2on
          lda hd2cyl
          jsr putdec
          jsr newline
-:r       rts
+         rts
 :err     pha
          ldx #m_hderr
          jsr puts
@@ -2764,8 +2858,8 @@ hdopen2  stz hd2on
          jsr newline
          rts
 
-* A = open file's refnum -> X = last cylinder (4 heads, 17 sectors), C on error
-hdsize   sta hdeofref
+* A = open file's refnum -> X = its size in blocks (512 bytes), C on error
+hdblk    sta hdeofref
          GSOS $2019;hdeofp      ; GetEOFGS
          bcc :ok
          rts
@@ -2778,15 +2872,17 @@ hdsize   sta hdeofref
          lda hdblocks
          ora #$8000
          sta hdblocks
-:b       lda hdblocks           ; cylinders = blocks / 68
-         ldx #0
+:b       ldx hdblocks
+         clc
+         rts
+* A = blocks -> X = last cylinder (68 blocks a cylinder)
+blk2cyl  ldx #0
 :div     cmp #68
          bcc :d
          sbc #68
          inx
          bra :div
 :d       dex
-         clc
          rts
 
 * the BIOS reads the disk geometry at F000:FF99-FFAE (card RAM AFF99)
@@ -2889,17 +2985,12 @@ hddo     lda hdcmd
          and #$00FF
          sta hdaddr+2
          inc nhd
-         lda hdref              ; drive 0: DISK, drive 1: DISK2
-         ldx hddrive
-         beq :j0
+         ldx hddrive            ; drive 0: DISK, drive 1: DISK2
+         beq :j1
          cpx #1
          bne :nod
          ldx hd2on
-         beq :nod
-         lda hd2ref
-:j0      sta hdmarkref
-         sta hdrwref
-         bra :j1
+         bne :j1
 :nod     lda #$0081             ; status $80 (timeout) + 1
          jmp :done
 :j1
@@ -2922,16 +3013,18 @@ hddo     lda hdcmd
          bcc :n
          lda #64
 :n       sta hdn
+         jsr hdpart             ; which file, and its own sector number
+         lda hdn
          xba                    ; bytes = n * 512
          asl
          sta hdrwlen
          stz hdrwlen+2
-         lda hdlba              ; mark = sector * 512
+         lda hdsec              ; mark = sector * 512
          xba
          asl
          and #$FE00
          sta hdmark
-         lda hdlba              ; high word = sector >> 7
+         lda hdsec              ; high word = sector >> 7
          asl
          xba
          and #$00FF
@@ -2986,6 +3079,53 @@ hddo     lda hdcmd
          plp
          jsr showstat
          rts
+
+* the drive's file for sector hdlba: its refnum into the GS/OS calls, the
+* sector within it into hdsec; hdn cut so a piece stays in one file
+hdpart   lda hdref
+         ldx hdb1
+         ldy hdxref
+         lda hddrive
+         beq :d0
+         lda hd2ref
+         sta hdpr
+         lda hd2b1
+         sta hdpb
+         lda hd2xref
+         sta hdpx
+         bra :g
+:d0      lda hdref
+         sta hdpr
+         stx hdpb
+         sty hdpx
+:g       lda hdlba
+         cmp hdpb
+         bcs :two
+         sta hdsec              ; in the first file
+         clc                    ; not past its end
+         adc hdn
+         cmp hdpb
+         bcc :f1
+         beq :f1
+         lda hdpb
+         sec
+         sbc hdlba
+         sta hdn
+:f1      lda hdpr
+         bra :set
+:two     sec                    ; in the second one
+         sbc hdpb
+         sta hdsec
+         lda hdpx
+         bne :set
+         lda hdpr               ; (no second file: the read fails at EOF)
+:set     sta hdmarkref
+         sta hdrwref
+         rts
+hdpr     dw 0
+hdpb     dw 0
+hdpx     dw 0
+hdsec    dw 0
 
 * copy hdrwlen bytes between the buffer (dp 4) and PC memory at hdaddr,
 * 512 bytes per interrupt-off section
@@ -3104,16 +3244,36 @@ geoblk   hex 15010411
 
 hdopenp  dw 3
 hdref    dw 0
-         adrl hdname
+         adrl hdp1              ; the first file
          dw 3                   ; read and write
-hdname   dw hdn_e-hdn_s         ; replaced by DISK in PCT.CONFIG
+hdxopenp dw 3
+hdxref   dw 0
+         adrl hdp2              ; the second one
+         dw 3
+hdp1     dw 0
+         ds 100
+hdp2     dw 0
+         ds 100
+hdb1     dw 0                   ; blocks in the first file
+hdbt     dw 0                   ; blocks in all
+hdname   dw hdn_e-hdn_s         ; DISK in GST.CONFIG (path [+ path2])
 hdn_s    asc '/PRODOS32MB/MSDOSVOL'
 hdn_e    ds 100
 hd2openp dw 3
 hd2ref   dw 0
-         adrl hd2name
+         adrl hd2p1
          dw 3
-hd2name  dw 0                   ; DISK2 in PCT.CONFIG
+hd2xopenp dw 3
+hd2xref  dw 0
+         adrl hd2p2
+         dw 3
+hd2p1    dw 0
+         ds 100
+hd2p2    dw 0
+         ds 100
+hd2b1    dw 0
+hd2bt    dw 0
+hd2name  dw 0                   ; DISK2 in GST.CONFIG (path [+ path2])
 hd2n_s   ds 100
 hd2on    dw 0
 hd2cyl   dw 0
