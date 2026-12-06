@@ -263,7 +263,10 @@ To Applied Engineering for the PC Transporter; to R. Belmont and Peter
 Ferrie for its emulation in MAME; to portwally for
 [EmuBuddy](https://github.com/portwally/EmuBuddy), where most of this was
 tested; to Daniel Hepper for font8x8 (public domain, the screen font);
-to Michael Brutman for mTCP.
+to Michael Brutman for mTCP; and to the whole wonderful Apple II
+community, which tirelessly uses and builds hardware and software for
+computers that should have been gone last century, and instead still
+show how much they had, and have, to give. Apple II Forever!
 
 ## License
 

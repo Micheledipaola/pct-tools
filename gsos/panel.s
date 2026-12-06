@@ -940,49 +940,33 @@ pwpos    lda pw_r               ; (pw_r + pw_y) * 160 + pw_c * 2
          sta pw_o
          rts
 
-pnabout  ldx #m_ab1
-         ldy #4*PNROWB+8
+pnabout  ldx #0                 ; the lines, each at its row
+:l       phx
+         lda pnabr,x
+         tay
+         lda pnabt,x
+         tax
          jsr pnstr
-         ldx #m_ab2
-         ldy #5*PNROWB+8
-         jsr pnstr
-         ldx #m_ab3
-         ldy #6*PNROWB+8
-         jsr pnstr
-         ldx #m_ab4
-         ldy #8*PNROWB+8
-         jsr pnstr
-         ldx #m_ab5
-         ldy #9*PNROWB+8
-         jsr pnstr
-         ldx #m_ab6
-         ldy #10*PNROWB+8
-         jsr pnstr
-         ldx #m_ab7
-         ldy #12*PNROWB+8
-         jsr pnstr
-         ldx #m_ab8
-         ldy #13*PNROWB+8
-         jsr pnstr
-         ldx #m_ab9
-         ldy #14*PNROWB+8
-         jsr pnstr
-         ldx #m_ab9b
-         ldy #15*PNROWB+8
-         jsr pnstr
-         ldx #hw_s
-         ldy #17*PNROWB+8
-         jsr pnstr
+         plx
+         inx
+         inx
+         cpx #PNABN*2
+         bcc :l
          lda hwx                ; the AppleSqueezer, if there is one
          clc
          adc #hw_s
          tax
-         ldy #18*PNROWB+8
-         jsr pnstr
-         ldx #m_ab10
          ldy #21*PNROWB+8
          jsr pnstr
          rts
+PNABN    = 17
+pnabt    dw m_ab1,m_ab2,m_ab3,m_ab4,m_ab5,m_ab6,m_ab7,m_ab8,m_ab9,m_ab9b
+         dw m_ab11,m_ab12,m_ab13,m_ab15,m_ab14,hw_s,m_ab10
+pnabr    dw 3*PNROWB+8,4*PNROWB+8,5*PNROWB+8
+         dw 7*PNROWB+8,8*PNROWB+8,9*PNROWB+8
+         dw 11*PNROWB+8,12*PNROWB+8,13*PNROWB+8,14*PNROWB+8
+         dw 15*PNROWB+8,16*PNROWB+8,17*PNROWB+8,18*PNROWB+8,19*PNROWB+8
+         dw 20*PNROWB+8,22*PNROWB+8
 
 * zero-ended string at X -> the panel at offset Y, attribute pn_attr;
 * Y ends after it
@@ -1444,5 +1428,10 @@ m_ab6    asc 'clock, shared folders (PRODRIVE) and the network (Ether + PCTPKT).
 m_ab7    asc 'Thanks to Applied Engineering for the PC Transporter, to R. Belmont',00
 m_ab8    asc 'and Peter Ferrie for its emulation in MAME, to portwally for',00
 m_ab9    asc 'EmuBuddy, to Daniel Hepper for font8x8 (public domain, the screen',00
-m_ab9b   asc 'font) and to Michael Brutman for mTCP.',00
+m_ab9b   asc 'font) and to Michael Brutman for mTCP; and to the whole wonderful',00
+m_ab11   asc 'Apple II community, which tirelessly uses and builds hardware and',00
+m_ab12   asc 'software for computers that should have been gone last century,',00
+m_ab13   asc 'and instead still show how much they had, and have, to give.',00
+m_ab14   asc ' ',00
+m_ab15   asc 'Apple II Forever!',00
 m_ab10   asc 'Esc: back to the PC.   Any other key: back to Settings.',00
