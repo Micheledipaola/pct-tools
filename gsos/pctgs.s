@@ -54,6 +54,7 @@ start    phk
          sta userid
 
          jsr scrinit
+         jsr drawbox
          ldx #m_title
          jsr puts
          jsr newline
@@ -67,12 +68,12 @@ start    phk
          bcc :found
          ldx #m_nocard
          jsr puts
-         jsr newline
+         jsr boxend
          jsr fcwhy
          jmp idle
 :found   lda slot
          jsr puthex8
-         jsr newline
+         jsr boxend
          jsr dstep
          dw $02
          jsr ramaepc            ; files on the card's RAM disk? ask first
@@ -3247,13 +3248,15 @@ scrinit  sep #$20
          and #$1F               ; Super Hi-Res off; bit 0 (bank latch)
          stal $00C029           ; must stay as it is on a real IIgs
          lda #$00
-         stal $00C00C           ; 40 columns
+         stal $00C00D           ; 80 columns, like the PC's screen
+         stal $00C00F           ; the character set with lower case
          stal $00C051           ; text
          stal $00C054           ; page 1
          rep #$20
          ldx #0
          lda #$A0A0
-:cl      stal TEXTPAGE,x
+:cl      stal TEXTPAGE,x        ; odd columns (bank $E0)
+         stal TEXTPAGE+$10000,x ; even columns (bank $E1)
          inx
          inx
          cpx #$400
@@ -3276,24 +3279,34 @@ puts     sep #$20
 
 * A (8-bit) = character, 8-bit A on entry
          mx %10
-putc     cmp #13
-         beq :nl
+putc     cmp #13                ; 80 columns: even columns in bank $E1,
+         beq :nl                ; odd ones in $E0, at column / 2
          pha
          rep #$20
+         lda col
+         lsr
+         sta pc_half
          lda row
          asl
          tax
          lda rowaddr,x
          clc
-         adc col
+         adc pc_half
          tax
          sep #$20
-         pla
-         ora #$80
-         stal TEXTPAGE-$400,x
-         inc col
          lda col
-         cmp #40
+         lsr
+         bcs :odd
+         pla
+         ora pc_or
+         stal TEXTPAGE-$400+$10000,x
+         bra :nx
+:odd     pla
+         ora pc_or
+         stal TEXTPAGE-$400,x
+:nx      inc col
+         lda col
+         cmp #80
          bcc :r
 :nl      rep #$20
          jsr newline
@@ -3301,7 +3314,69 @@ putc     cmp #13
 :r       rts
          mx %00
 
-newline  stz col
+pc_half  dw 0
+pc_or    dw $80                 ; $80 normal text; 0 for MouseText ($40-$5F)
+lmargin  dw 0
+
+* the box around the first three lines, as a PC's BIOS shows its banner:
+* _ on top, MouseText side bars ($5A, $5F) and the top line ($4C) below
+drawbox  stz row
+         ldx #80
+:t       lda #'_'
+         jsr putc1
+         dex
+         bne :t
+         lda #1
+         sta row
+:s       stz col
+         stz pc_or
+         lda #$5A
+         jsr putc1
+         lda #79
+         sta col
+         lda #$5F
+         jsr putc1
+         lda #$80
+         sta pc_or
+         inc row
+         lda row
+         cmp #4
+         bcc :s
+         stz col
+         stz pc_or
+         ldx #80
+:b       lda #$4C
+         jsr putc1
+         dex
+         bne :b
+         lda #$80
+         sta pc_or
+         lda #1
+         sta row
+         lda #2
+         sta col
+         sta lmargin
+         rts
+* the box is done: on below it
+boxend   stz lmargin
+         stz col
+         lda #5
+         sta row
+         rts
+* one character at row, col (16-bit mode in and out; no wrap)
+putc1    phx
+         ldy row                ; putc wraps after column 79: keep the row
+         phy
+         sep #$20
+         jsr putc
+         rep #$20
+         ply
+         sty row
+         plx
+         rts
+
+newline  lda lmargin
+         sta col
          inc row
          lda row
          cmp #24
@@ -3354,7 +3429,7 @@ readtx   adrl 0
 closep   dw 1
 closeref dw 0
 
-m_title asc 'PCT.GS 0.5 - PC Transporter for GS/OS'
+m_title asc 'GS Transporter 0.6 - the PC Transporter under GS/OS'
  dfb 13
  asc '(C) 2026 Michele Di Paola - MIT License'
  dfb $00
@@ -3381,7 +3456,7 @@ m_biosh asc 'Copy AEPCBIOS from your PC Transporter'
  dfb 13,13,$00
 m_hderr asc 'not found (see DISK in'
  dfb 13
- asc 'SYSTEM/PCT.CONFIG), error $'
+ asc 'SYSTEM/GST.CONFIG), error $'
  dfb $00
 m_eth asc 'Ether: network card in slot '
  dfb 0
@@ -3408,6 +3483,8 @@ m_anykey asc 'Press a key to quit.'
 m_quit asc 'Open Apple-Esc: settings.'
  dfb 13
  asc 'Open Apple-Control-Q: quit.'
+ dfb 13,13
+ asc 'Booting the card now...'
  dfb $00
 
 BIOSMAX  = 32768

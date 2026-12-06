@@ -1,35 +1,35 @@
-# PCT.GS: the PC Transporter under GS/OS
+# GS Transporter: the PC Transporter under GS/OS
 
 Status: **phases 1-6 done, phase 7 under way** (3 Dec 2026). A ready
-32 MB boot volume is made by [`gsos/disk/mkhd.sh`](../gsos/disk/). Under GS/OS, PCT.GS boots
+32 MB boot volume is made by [`gsos/disk/mkhd.sh`](../gsos/disk/). Under GS/OS, GS Transporter boots
 MS-DOS from `MSDOSVOL`. It takes the IIgs keyboard and draws the PC's text
 screen on Super Hi-Res, so DOS is usable on the IIgs's own monitor with no
 Color Switch. The date and time come from the IIgs clock.
 
-Keys of PCT.GS itself:
+Keys of GS Transporter itself:
 
 | Keys | What they do |
 |---|---|
 | Open Apple-Esc | the settings panel (also AE's own hotkey: Shift held down while Caps Lock goes on and off twice) |
 | Open Apple-1 … Open Apple-0 | F1 … F10 |
 | Option + key | Alt + key |
-| Open Apple-Control-Q | quit PCT.GS |
+| Open Apple-Control-Q | quit GS Transporter |
 
 The **settings panel** stops the PC while it is open. It shows the hard
 disk image, the Ether slot and the PC speaker (on/off); `S` saves them in
-`PCT.CONFIG`, `R` restarts the PC (Control-Alt-Delete), `A` shows the
+`GST.CONFIG`, `R` restarts the PC (Control-Alt-Delete), `A` shows the
 About page, `Q` quits, `Esc` goes back to the PC. The disk and the network
-change at the next start of PCT.GS, the speaker at once.
+change at the next start of GS Transporter, the speaker at once.
 
-Settings come from `PCT.CONFIG`, a text file next to PCT.GS (in `SYSTEM`
-when PCT.GS is `START`), one per line, `#` for comments:
+Settings come from `GST.CONFIG`, a text file next to GS Transporter (in `SYSTEM`
+when GS Transporter is `START`), one per line, `#` for comments:
 
     DISK /PRODOS32MB/MSDOSVOL    # the PC's hard disk image
     ETHER 4                      # the network card's slot (none: no line)
     SPEAKER OFF                  # no clicks from the PC speaker
-    PRINTER /PCT.GS/LPT1.TXT     # LPT1 to a file; PORT1 9600 = printer port; OFF
+    PRINTER /GS.TRANSPORTER/LPT1.TXT     # LPT1 to a file; PORT1 9600 = printer port; OFF
     COM1 PORT2                   # COM1 on the modem port; PORT1; OFF
-    FLOPPYA /PCT.GS/DOS.IMG      # floppy images for A: and B: (empty: none)
+    FLOPPYA /GS.TRANSPORTER/DOS.IMG      # floppy images for A: and B: (empty: none)
     FLOPPYB
 
 **Floppy drives (3F2-3F7)**: an NEC 765 emulation on image files (160K,
@@ -49,7 +49,7 @@ swapped from the panel, the files then read with mtools.
 Drive types: AE's BIOS answers INT 13h function 08h from a table in its
 own RAM (F000:FFA7-FFAE: each drive's size in sectors, low bytes then high
 bytes) that the host fills: more than 720 sectors is a 720K drive (type 3),
-else 360K. PCT.GS fills it from the images (a drive with no image counts
+else 360K. GS Transporter fills it from the images (a drive with no image counts
 as 720K), so DOS's FORMAT makes 720K or 360K as the image is. DOS reads the
 types when it starts: after changing an image to another size, restart the
 PC (R in the panel). Tested: `FORMAT B:` of a blank 720K image.
@@ -59,7 +59,7 @@ PC (R in the panel). Tested: `FORMAT B:` of a blank 720K image.
 **Printer (LPT1, 3BC-3BE)**: a byte goes out on the strobe. It goes to a
 file on any GS/OS volume (CR LF becomes CR, as IIgs text; the file is
 closed after 5 idle seconds) or to the printer port at the given speed.
-The status reads busy while PCT.GS's buffer is nearly full, so the BIOS
+The status reads busy while GS Transporter's buffer is nearly full, so the BIOS
 waits. AE's INT 17h does not mask the status's low bits, so they read 0.
 
 **COM1 (3F8-3FF)**: an 8250 on an IIgs serial port. The PC's divisor sets
@@ -70,7 +70,7 @@ use that port meanwhile; receiving is reliable at the usual modem speeds.
 Tested in EmuBuddy: `COPY` to `PRN` (file and printer port), `ECHO` to
 `COM1` and `COPY COM1` from the modem port.
 
-![MS-DOS under PCT.GS](pctgs-dos.png)
+![MS-DOS under GS Transporter](pctgs-dos.png)
 
 - **Keyboard**: `$C000` + `$C025` → XT scancodes (US layout; Open Apple +
   1..0 = F1..F10, Option + key = Alt). One code at a time through port
@@ -105,28 +105,28 @@ Tested in EmuBuddy: `COPY` to `PRN` (file and printer port), `ECHO` to
     black and white. The colours are the IBM CGA's as measured by
     x128.speccy.cz (compcga), with black and white made pure.
 
-  ![Coloured text and the composite colours under PCT.GS](pctgs-colour.png)
+  ![Coloured text and the composite colours under GS Transporter](pctgs-colour.png)
   - 320×200, 4 colours: 320 mode with the CGA's exact palettes (port 3D9).
   - 640×200, 2 colours: 640 mode, in the foreground colour.
 
   The two copies of the CGA memory (32 KB) come from the Memory Manager.
 - **CGA ports, as AEPC handles them**: the mode set comes through AE's port
   030 (`$FF` = mode in 032; otherwise 6845 registers from 032-035) and the
-  BIOS's 16-bit writes to 3D8/3D9. PCT.GS relays the 6845, the mode and the
+  BIOS's 16-bit writes to 3D8/3D9. GS Transporter relays the 6845, the mode and the
   colour to the card (`$CF2C-$CF2F`). On a mode change it waits for the
   vertical sync (`$CF31` bit 3) and sets the card's own horizontal timing
   (6845 registers 0 and 2), so the Color Switch picture keeps working. The
   retrace bits of 3DA are flipped in the dual-ported RAM.
 
-![CGA 320x200 under PCT.GS](pctgs-g4.png)
-![CGA 640x200 under PCT.GS, and AEPC with the same test](pctgs-cga.png)
+![CGA 320x200 under GS Transporter](pctgs-g4.png)
+![CGA 640x200 under GS Transporter, and AEPC with the same test](pctgs-cga.png)
 
-**Shared folders (phase 6)**: PCT.GS answers AE's mailbox (ports
+**Shared folders (phase 6)**: GS Transporter answers AE's mailbox (ports
 028-02A), so PRODRIVE, TRANSFER and PCTQUIT work as under AEPC. Each
-command is a ProDOS MLI number; PCT.GS answers it with GS/OS calls, so the
+command is a ProDOS MLI number; GS Transporter answers it with GS/OS calls, so the
 files can be on any volume GS/OS reads: CREATE, DESTROY, GET_FILE_INFO
 (on a volume, total and free blocks from the device's `Volume`), ON_LINE,
-SET/GET_PREFIX, OPEN, READ, WRITE, CLOSE, and `$AE` quits PCT.GS. A folder
+SET/GET_PREFIX, OPEN, READ, WRITE, CLOSE, and `$AE` quits GS Transporter. A folder
 is opened as ProDOS directory blocks built from `GetDirEntry` (13 entries
 of 39 bytes per 512-byte block), so PRODRIVE lists any FST's folders the
 same way. A name that is not a valid ProDOS name (longer than 15
@@ -136,7 +136,7 @@ the real name when it comes back in a path. Tested in EmuBuddy on a ProDOS
 volume: `DIR`, `COPY` both ways, `TYPE`, `DEL`, free space. The system disk
 used for the tests has no HFS FST, so HFS is not tested yet.
 
-**PCT.GS's own mailbox commands (7.4)**: besides AEPC's set, PCT.GS answers
+**GS Transporter's own mailbox commands (7.4)**: besides AEPC's set, GS Transporter answers
 
 | Command | Block | Does |
 |---|---|---|
@@ -151,13 +151,13 @@ writing anywhere in a binary file, seeking back without reopening, and
 cutting a file short. Tested in EmuBuddy with `prodrive/RANDTEST.ASM`;
 under AEPC PRODRIVE 1.1 behaves as 1.0.
 
-**EMS in the IIgs's memory (7.5)**: with `EMS n` in `PCT.CONFIG` (n in
-KB, up to 16 MB, so an AppleSqueezer's 14 MB fit; also key 8 in the settings) PCT.GS takes n KB from the
+**EMS in the IIgs's memory (7.5)**: with `EMS n` in `GST.CONFIG` (n in
+KB, up to 16 MB, so an AppleSqueezer's 14 MB fit; also key 8 in the settings) GS Transporter takes n KB from the
 Memory Manager in 16 KB blocks, and `ems/PCTEMS.SYS` (in `CONFIG.SYS`)
 gives the PC LIM EMS 4.0 on them. The card has no memory to spare, so the
 page frame is card RAM the V30 already sees: `9000-9FFF`, the top 64 KB of
 the 640 KB, four 16 KB windows in a row. Once the BIOS has counted 640 KB,
-PCT.GS puts 576 KB in `40:13`, so DOS stays below the frame. (The first
+GS Transporter puts 576 KB in `40:13`, so DOS stays below the frame. (The first
 version used `9C00` and `A000-ABFF`; a DEBUG test on a real card showed
 that `A0000` is not RAM there: reads give `FF` and writes are lost. `LOW`
 in the `EMS` line is still accepted, and changes nothing.)
@@ -170,7 +170,7 @@ programs that switch pages all the time. A page in two windows at once is
 copied back from the other window first; after that the two copies are
 separate.
 
-The driver talks to PCT.GS through ports 2A8-2AF: 2A9 the command (0-3
+The driver talks to GS Transporter through ports 2A8-2AF: 2A9 the command (0-3
 map into window n, `$10` INFO, `$11` RESET, `$12` INFO2, `$20-$23` empty window n
 without copying back), 2AA/2AB the page, `OUT 2A8` runs it (only 2A8 is
 routed; the V30 waits). The copy runs in the main loop in 256-byte blocks
@@ -188,9 +188,9 @@ needs before it shows EMS. Tested in EmuBuddy with MS-DOS 5: `MEM` (512 KB
 of EMS, 624 KB conventional), `RAMDRIVE.SYS 256 /A` (files copied to the
 RAM disk and back, the same bytes), `ems/EMSTEST.COM` (every page through
 every window) and `ems/EMS4TEST.COM` (the 4.0 functions). Under AEPC,
-PCTEMS says PCT.GS is not running and installs nothing.
+PCTEMS says GS Transporter is not running and installs nothing.
 
-**This IIgs: speed and memory (7.7)**: at start-up PCT.GS measures the
+**This IIgs: speed and memory (7.7)**: at start-up GS Transporter measures the
 CPU: a loop of known length is counted over 4 frames of vertical blanking
 (`$C019` bit 7 changes twice a frame), interrupts off. That works the same
 on a stock IIgs, a ZipGS, a TransWarp GS or an AppleSqueezer, at whatever
@@ -208,12 +208,12 @@ RAM (7962K free)"). What changes with it:
 
 **RAMAEPC check**: RAMAEPC is AE's RAM disk in the card's memory, for
 ProDOS and GS/OS. Starting the PC wipes that memory, so, as Eric
-Shepherd's RAMAEPC Savior (1993, freeware) did for AEPC.SYSTEM, PCT.GS
+Shepherd's RAMAEPC Savior (1993, freeware) did for AEPC.SYSTEM, GS Transporter
 opens `:RAMAEPC` at start-up and, if it holds files, asks "Start anyway
 (Y/N)?"; anything but Y goes back to the Finder. (RAMAEPC Savior itself
 only asks ProDOS: it does not touch the card.)
 
-**AppleSqueezer (7.7)**: PCT.GS recognises one as its Programmer's Guide
+**AppleSqueezer (7.7)**: GS Transporter recognises one as its Programmer's Guide
 (rev. 1.2, November 2026) says: `$E2:000A` reads `$01` and the core
 version `$E2:000C` is neither `$00` nor `$FF` (8-bit reads only). Cores
 1-9 are the v1, 10-24 the GS, 25 and up the GS Turbo, whose flags
@@ -226,7 +226,7 @@ EmuBuddy it only shows that nothing is found (and nothing hangs).
 guide and the GFXTEST source:
 
 - The modes are HDMI only: the IIgs's own monitor keeps showing `$E1`.
-  So it is an option (`HDMI ON` in `PCT.CONFIG`, a key in the settings),
+  So it is an option (`HDMI ON` in `GST.CONFIG`, a key in the settings),
   never the default, and only when FLAGS bit 3 is set. `VMODE` goes back
   to `$00` on quit and on Ctrl-Reset.
 - Text: `VMODE $02`, 640 × 400 with an SCB per line, in a 64 KB bank from
@@ -248,23 +248,23 @@ guide and the GFXTEST source:
 hold a cache of the PC's hard disk (or EMS beyond 16 MB), but nothing
 allocates that memory and the AppleSqueezer RAM disk uses it too: only
 with a main bank the user names. `$E5:0000` sets the speed (and cannot be
-read back); PCT.GS leaves it alone.
+read back); GS Transporter leaves it alone.
 
-**Disk images flushed after writes (7.5)**: PCT.GS keeps the hard disk
+**Disk images flushed after writes (7.5)**: GS Transporter keeps the hard disk
 and floppy images open. When a write goes to a part of a sparse image
 that was never written, ProDOS adds blocks, and GS/OS keeps the new index
-blocks in memory until the file is flushed or closed. PCT.GS now calls
+blocks in memory until the file is flushed or closed. GS Transporter now calls
 `FlushGS` one second after the last write, so nothing is lost if the IIgs
-is turned off without quitting PCT.GS (before, those parts read back as
+is turned off without quitting GS Transporter (before, those parts read back as
 zeros).
 
-**Ether (phase 6)**: with `ETHER n` in `PCT.CONFIG`, ports 300-30F reach
+**Ether (phase 6)**: with `ETHER n` in `GST.CONFIG`, ports 300-30F reach
 the registers of slot `n` and port 316 runs the block transfers, as the
 ETHER driver does under AEPC (ports 310-315 stay in the dual-ported RAM).
 PCTPKT runs unchanged: in EmuBuddy with an Uthernet II in slot 4, `DHCP`
 gets a lease and `PING` answers.
 
-**Interrupts (phase 5)**: PCT.GS binds a handler with GS/OS `BindInt`
+**Interrupts (phase 5)**: GS Transporter binds a handler with GS/OS `BindInt`
 (VRN `$17`, other slot interrupts) and turns on the card's IRQ (`$80` to
 `$CF31`). The handler serves the V30's port accesses and the timer tick as
 soon as they happen. It keeps the IIgs rules: 8-bit native entry, DBR, D
@@ -278,7 +278,7 @@ today: DMA 8237 (000-00F, 080-083), hard disk (022, data through DMA
 channel 3), clock (2C0). The geometry the BIOS needs is written at
 `F000:FF99`.
 
-Phase 1 (same day): `gsos/PCT.GS` finds the card, loads
+Phase 1 (same day): `gsos/GS.TRANSPORTER` finds the card, loads
 `AEPCBIOS` through GS/OS and starts the V30. In EmuBuddy under GS/OS (System
 Disk, Italian) the BIOS runs its POST: it fills the BIOS data area (COM 3F8
 and 2F8, LPT 3BC/378/278, 640 KB), writes "LOADING FROM DISK" on the CGA
@@ -305,7 +305,7 @@ runs on the 6502 side. While the PC runs, the IIgs is a ProDOS 8 machine.
 It has no GS/OS, no HFS or AppleShare volumes, and no Marinetti. It cannot
 use the memory beyond what ProDOS 8 knows.
 
-PCT.GS replaces `AEPC.SYSTEM` with a native 65816 GS/OS program. The card,
+GS Transporter replaces `AEPC.SYSTEM` with a native 65816 GS/OS program. The card,
 the V30, AE's BIOS and MS-DOS stay as they are. What changes is the Apple
 side: the services the V30 asks for are answered with GS/OS and the
 toolbox. That gives:
@@ -322,7 +322,7 @@ toolbox. That gives:
   memory (EMS), higher-resolution modes (AppleSqueezer), networking through
   the IIgs.
 
-AE's BIOS and the user's DOS are not shipped. PCT.GS loads the user's own
+AE's BIOS and the user's DOS are not shipped. GS Transporter loads the user's own
 `AEPCBIOS` file, as `AEPC.SYSTEM` does.
 
 ## What AEPC.SYSTEM does (to be completed in phase 0)
@@ -350,7 +350,7 @@ Still to be mapped from the disassembly:
   contents, the BIOS parameters.
 - The format of `AEPC.CONFIG`.
 
-The result goes in `docs/AEPC_PROTOCOL.md`. It is the specification PCT.GS
+The result goes in `docs/AEPC_PROTOCOL.md`. It is the specification GS Transporter
 is written against.
 
 ## Shape of the program
@@ -440,7 +440,7 @@ checksums and a lower rate. This must be measured on real hardware early
 | 7.3 | Floppy drives A: and B: on image files, swapped from the panel (Apple drives and AE's TransDrive: not planned, they need AE's own disk format or the card's ISM) | **done** |
 | 7.3b | Floppy drive types from the images (360K / 720K), so FORMAT makes 720K | **done** |
 | 7.4 | Shared folders without PRODRIVE's limits: `SET_MARK`, `SET_EOF`, `RENAME`, folders (DOS names stay 8.3) | **done** |
-| 7.5 | EMS in IIgs memory: `PCTEMS.SYS` (LIM 4.0), the page frame in card RAM 90000-9FFFF, pages copied in and out by PCT.GS | **done** |
+| 7.5 | EMS in IIgs memory: `PCTEMS.SYS` (LIM 4.0), the page frame in card RAM 90000-9FFFF, pages copied in and out by GS Transporter | **done** |
 | 7.6 | Second-level video: coloured 80-column text (a palette per text row), blinking, CGA composite 16 colours | **done** |
 | 7.7 | Speed and memory: CPU speed measured, memory from the Memory Manager; screen refresh by speed, `EMS AUTO` | **done** |
 | 7.7b | AppleSqueezer recognised (board, core, HDMI modes); GS Turbo HDMI modes for the PC's screen (plan above) | recognition **done**; modes need a Turbo to test |
@@ -449,7 +449,7 @@ checksums and a lower rate. This must be measured on real hardware early
 | 7.10 | The PC in a desktop window (NDA), next to the Finder | |
 | 7.11 | HFS test of the shared folders (with HFS.FST) | |
 | 7.12 | Physical floppy drives on the card's own MFM controller (a SWIM in ISM mode, `$CF20-$CF27`; AEPC drives it at `$52E3-$632E`): TransDrive 5.25" (360K), TransDrive 3.5" and the Apple 3.5 Drive (720K), plugged into the card's DB19. First an ISM with a drive in EmuBuddy (MAME's swim1 as the reference), then tests on real hardware | |
-| 7.13 | A 1.44M floppy type for images: AE's BIOS knows 360K and 720K only; PCT.GS would patch it in card RAM after loading it (AEPCBIOS itself is not changed or shipped). Not for physical drives: the card's controller is double density only | |
+| 7.13 | A 1.44M floppy type for images: AE's BIOS knows 360K and 720K only; GS Transporter would patch it in card RAM after loading it (AEPCBIOS itself is not changed or shipped). Not for physical drives: the card's controller is double density only | |
 
 Every phase is tested headless in EmuBuddy (its card emulation runs any host
 software). Real hardware is checked at the end of phases 1, 3 and 4.

@@ -24,7 +24,7 @@ EmuBuddy.
 What works: `DIR`, `CD`, `TYPE`, `COPY` in both directions, `DEL` (with
 wildcards), `RD`, and opening, reading and writing files from programs.
 
-**Under PCT.GS** (the GS/OS host in `gsos/`) PRODRIVE finds four more
+**Under GS Transporter** (the GS/OS host in `gsos/`) PRODRIVE finds four more
 commands when it starts (it asks with `$A0`; AEPC answers "unknown") and
 then also does:
 

@@ -77,7 +77,7 @@ fill:   mov bx, 100
         dec bx
         jnz .l
         ret
-ui      db 1Fh, ' File  Edit  Search  Options                         PCT.GS colour test', 0
+ui      db 1Fh, ' File  Edit  Search  Options                 GS Transporter colour test', 0
         db 17h, ' Plain grey on blue, as most editors use it.', 0
         db 1Eh, ' Yellow on blue for keywords.', 0
         db 30h, ' Black on cyan: the highlighted bar.', 0

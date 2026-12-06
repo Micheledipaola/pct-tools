@@ -3,28 +3,31 @@
 By **Michele Di Paola** — MIT License.
 
 Tools for the **Applied Engineering PC Transporter**, the 8086/V30 card for
-the Apple II and Apple IIGS. The main one is **PCT.GS**, a native GS/OS
+the Apple II and Apple IIGS. The main one is **GS Transporter**, a native GS/OS
 program that replaces AE's own `AEPC.SYSTEM` on the IIgs. The DOS tools run
-under MS-DOS on the card, with PCT.GS or with `AEPC.SYSTEM`. They are meant
+under MS-DOS on the card, with GS Transporter or with `AEPC.SYSTEM`. They are meant
 for real hardware and were developed and tested in the
 [EmuBuddy](https://github.com/Micheledipaola/EmuBuddy) emulator.
 
 | Tool | What it does |
 |---|---|
-| [`prodrive/`](prodrive/) | **PRODRIVE.COM**: a ProDOS directory as a DOS drive (`DIR`, `COPY`, `TYPE`, `DEL`...), with ProDOS text files read and written as DOS text. Under PCT.GS also `REN`, `MD`, `RD` and writing anywhere in a file |
-| [`gsos/`](gsos/), [`docs/GSOS_PORT.md`](docs/GSOS_PORT.md) | **PCT.GS** (version 0.5, in progress): runs MS-DOS on the PC Transporter under GS/OS in place of `AEPC.SYSTEM`. See [PCT.GS](#pctgs) below. [`gsos/disk/`](gsos/disk/) builds a 32 MB boot volume |
+| [`prodrive/`](prodrive/) | **PRODRIVE.COM**: a ProDOS directory as a DOS drive (`DIR`, `COPY`, `TYPE`, `DEL`...), with ProDOS text files read and written as DOS text. Under GS Transporter also `REN`, `MD`, `RD` and writing anywhere in a file |
+| [`gsos/`](gsos/), [`docs/GSOS_PORT.md`](docs/GSOS_PORT.md) | **GS Transporter** (version 0.6, in progress; called PCT.GS until 0.5): runs MS-DOS on the PC Transporter under GS/OS in place of `AEPC.SYSTEM`. See [GS Transporter](#gs-transporter) below. [`gsos/disk/`](gsos/disk/) builds a 32 MB boot volume |
 | [`docs/AEPC_PROTOCOL.md`](docs/AEPC_PROTOCOL.md) | What `AEPC.SYSTEM` does for the V30: start-up, IRQ, every PC port, hard disk, clock, floppy, mailbox |
 | [`tools/dis816.py`](tools/) | 6502/65816 flow-tracing disassembler (Merlin 32 output); with `aepc_cfg.py` it rebuilds a byte-identical source of your own `AEPC.SYSTEM` |
-| [`ems/`](ems/) | **PCTEMS.SYS**: expanded memory (LIM EMS 4.0, up to 16 MB) for the PC in the IIgs's RAM, under PCT.GS (`EMS n` in `PCT.CONFIG`) |
+| [`ems/`](ems/) | **PCTEMS.SYS**: expanded memory (LIM EMS 4.0, up to 16 MB) for the PC in the IIgs's RAM, under GS Transporter (`EMS n` in `GST.CONFIG`) |
 | [`net/`](net/) | **ETHER** + **PCTPKT.COM**: networking. ETHER is an AE device driver that exposes the registers of another slot as PC I/O ports. PCTPKT is a packet driver for an Uthernet II (W5100) or a CoGS card. mTCP, WATTCP and other packet driver programs run on top |
 
-## PCT.GS
+## GS Transporter
 
-PCT.GS starts the card's V30 with AE's BIOS (your own `AEPCBIOS`, not
+(Called PCT.GS until version 0.5. It still reads an old `PCT.CONFIG` when
+there is no `GST.CONFIG`, and the settings panel then saves `GST.CONFIG`.)
+
+GS Transporter starts the card's V30 with AE's BIOS (your own `AEPCBIOS`, not
 included) and serves everything the PC asks for through GS/OS:
 
 - **Hard disks C: and D:**: `MSDOSVOL` files (AE's format) on any GS/OS
-  volume (`DISK` and `DISK2` in `PCT.CONFIG`). Writes are flushed a second
+  volume (`DISK` and `DISK2` in `GST.CONFIG`). Writes are flushed a second
   later, so nothing is lost if the IIgs is turned off.
 - **Floppy drives A: and B:** on image files (360K to 1.44M), swapped while
   the PC runs; `FORMAT` makes 360K and 720K images.
@@ -88,18 +91,18 @@ Open problems on the real card:
 
     PRODRIVE /VOLUME/DIR E:
 
-**PCT.GS**
+**GS Transporter**
 
-1. Download [`gsos/disk/PCT.GS-0.5-32MB.zip`](gsos/disk/PCT.GS-0.5-32MB.zip)
-   (GitHub: the file, then *Download raw file*) and write `PCT.GS.32MB.po` to a 32 MB volume (CFFA3000, BOOTi, an SD or SCSI
-   partition). It boots GS/OS 6.0.1 straight into PCT.GS.
+1. Download [`gsos/disk/GS.TRANSPORTER-0.6-32MB.zip`](gsos/disk/GS.TRANSPORTER-0.6-32MB.zip)
+   (GitHub: the file, then *Download raw file*) and write `GS.TRANSPORTER.32MB.po` to a 32 MB volume (CFFA3000, BOOTi, an SD or SCSI
+   partition). It boots GS/OS 6.0.1 straight into GS Transporter.
 2. **AEPCBIOS** (the PC Transporter's BIOS, Applied Engineering's code, not
    included): copy the file `AEPCBIOS` from the `AEPC` folder of your PC
-   Transporter disk to **`/PCT.GS/SYSTEM/AEPCBIOS`** (ProDOS type `$06`
-   BIN, 8 KB). Without it PCT.GS stops at start-up and says where it looks.
-3. Copy your `MSDOSVOL` (the PC's hard disk made by AEPC) to `/PCT.GS/`,
-   or write its path on the `DISK` line of `/PCT.GS/SYSTEM/PCT.CONFIG`.
-   Drive D: is `/PCT.GS/MSDOSVOL2`, a formatted 16 MB disk with the DOS
+   Transporter disk to **`/GS.TRANSPORTER/SYSTEM/AEPCBIOS`** (ProDOS type `$06`
+   BIN, 8 KB). Without it GS Transporter stops at start-up and says where it looks.
+3. Copy your `MSDOSVOL` (the PC's hard disk made by AEPC) to `/GS.TRANSPORTER/`,
+   or write its path on the `DISK` line of `/GS.TRANSPORTER/SYSTEM/GST.CONFIG`.
+   Drive D: is `/GS.TRANSPORTER/MSDOSVOL2`, a formatted 16 MB disk with the DOS
    tools and mTCP already on it (the `DISK2` line; put a `#` in front of it for no
    D:). For EMS, add `DEVICE=D:\PCTEMS.SYS` to `C:\CONFIG.SYS` once.
 4. Start the IIgs from the volume. Settings: Open Apple-Esc.
@@ -109,14 +112,14 @@ Open problems on the real card:
 
 The tools are already on drive D: (`MSDOSVOL2`), and on drive B:
 (`DOSTOOLS.720`, a 720K floppy image; the `FLOPPYB` line of
-`PCT.CONFIG`). Your C: is your own `MSDOSVOL`, so PCT.GS does not put
+`GST.CONFIG`). Your C: is your own `MSDOSVOL`, so GS Transporter does not put
 anything there: run them from D: (`d:`, then `emstest`), or copy them to
 C: (step 2).
 
 | File | What it does |
 |---|---|
 | `PRODRIVE.COM` | a GS/OS folder (or volume) as a DOS drive |
-| `PCTEMS.SYS` | EMS driver (LIM 4.0) for the memory PCT.GS gives the PC |
+| `PCTEMS.SYS` | EMS driver (LIM 4.0) for the memory GS Transporter gives the PC |
 | `PCTPKT.COM` | packet driver for the network (Ether), for mTCP |
 | `EMSTEST.COM`, `EMS4TEST.COM` | EMS tests |
 | `COLTEST.COM` | coloured text and composite colours test |
@@ -124,21 +127,21 @@ C: (step 2).
 
 1. In DOS: `dir b:`. If it answers with an error, open the settings
    (Open Apple-Esc): line 7, *Floppy B: image*, must be
-   `/PCT.GS/DOSTOOLS.720`.
+   `/GS.TRANSPORTER/DOSTOOLS.720`.
 2. `copy b:*.* c:\`
 3. **Shared folders**: first add `LASTDRIVE=Z` to `C:\CONFIG.SYS` and
    restart (without it DOS stops at the last real drive and PRODRIVE
-   fails). The volume has a folder for this, `/PCT.GS/SHARED`:
-   `prodrive /PCT.GS/SHARED E:` makes it drive E: (any GS/OS folder or
+   fails). The volume has a folder for this, `/GS.TRANSPORTER/SHARED`:
+   `prodrive /GS.TRANSPORTER/SHARED E:` makes it drive E: (any GS/OS folder or
    volume works the same way). Then `dir e:`. Files saved there from DOS
    are files of that GS/OS folder; text files are converted both ways
    (tested on a real card: a file saved with EDIT opens in Teach).
 4. **EMS**: `edit c:\config.sys`, add the line `DEVICE=D:\PCTEMS.SYS`
    (or `C:\PCTEMS.SYS` if you copied it),
    save. Then Open Apple-Esc, key `8` until it shows `auto` (or a size),
-   `S` (save), `Q` (quit), and start PCT.GS again. In DOS, `mem` lists the
+   `S` (save), `Q` (quit), and start GS Transporter again. In DOS, `mem` lists the
    EMS memory; `emstest` and `ems4test` should end with OK.
-5. **Network**: put the network card's slot in `PCT.CONFIG` (`ETHER 4`,
+5. **Network**: put the network card's slot in `GST.CONFIG` (`ETHER 4`,
    or key 2 in the settings), restart, then `d:\net` loads PCTPKT and
    gets an address with DHCP. mTCP's programs are in `D:\MTCP` (`PING`,
    `HTGET`, `TELNET`, `FTP`, `SNTP`, `PKTTOOL`): `ping www.brutman.com`.
@@ -149,8 +152,8 @@ C: (step 2).
 The same files are in this repository: [`prodrive/`](prodrive/),
 [`ems/`](ems/), [`net/`](net/) and [`gsos/test/`](gsos/test/).
 
-**Network under PCT.GS**: put `ETHER 4` (the network card's slot) in
-`PCT.CONFIG` next to PCT.GS, then run `PCTPKT` and mTCP in DOS.
+**Network under GS Transporter**: put `ETHER 4` (the network card's slot) in
+`GST.CONFIG` next to GS Transporter, then run `PCTPKT` and mTCP in DOS.
 
 **Network under AEPC**
 
@@ -176,7 +179,7 @@ accelerator, memory).
 First answer (5 December 2026, one card): `A000` is **not** RAM, so the
 EMS page frame moved to `9000`. Still open: whether a Hercules (720 × 348)
 mode is possible (it would need RAM at `B000`, steps 4-7), and whether
-other cards behave the same. It works under AE's own `AEPC.SYSTEM` as well as PCT.GS. It
+other cards behave the same. It works under AE's own `AEPC.SYSTEM` as well as GS Transporter. It
 writes into memory that AE's software may use, so restart the PC
 afterwards.
 
@@ -192,12 +195,12 @@ afterwards.
 7. `e b400:0 55 66`, then `d b400:0 l 4`: it should show `55 66`.
 8. `q` to leave DEBUG, then restart the PC.
 
-### 2. PCT.GS on your IIgs
+### 2. GS Transporter on your IIgs
 
 What you need: the volume from Quick start (steps 1-3), and a photo of the
 screen for each step.
 
-1. **Start-up.** Start the IIgs from the volume. PCT.GS shows a text
+1. **Start-up.** Start the IIgs from the volume. GS Transporter shows a text
    screen for 2 seconds: the card's slot, `AEPCBIOS`, the line
    `This IIgs: CPU about ... MHz, ...K of RAM` (and the AppleSqueezer
    line if you have one), the hard disks. Then the PC's screen. Note the
@@ -208,13 +211,13 @@ screen for each step.
 3. **Tools.** `copy b:*.* c:\` (drive B: is the DOSTOOLS floppy image).
 4. **EMS.** Add `DEVICE=C:\PCTEMS.SYS` to `C:\CONFIG.SYS`
    (`edit c:\config.sys`). Then Open Apple-Esc, key `8` until it shows
-   `auto`, `S` (save), `Q` (quit), and start PCT.GS again.
+   `auto`, `S` (save), `Q` (quit), and start GS Transporter again.
    Run `mem` (it should list EMS), then `emstest` and `ems4test`: both
    should end with OK.
 5. **Colours.** `coltest`: coloured text, then (a key) the 16 composite
    colours, then (a key) back to DOS.
 
-### 3. If PCT.GS does not start
+### 3. If GS Transporter does not start
 
 - **`PC Transporter in slot none found.`** The next line says, for each
   slot 7 to 1, where the check stopped: `1` the card's registers do not
@@ -222,8 +225,8 @@ screen for each step.
   `+` found. Check the Control Panel: the card's slot must be set to
   *Your Card*.
 - **Anything else** (a crash, a black or striped screen): use the debug
-  build. Copy [`gsos/test/PCT.GS.DEBUG`](gsos/test/PCT.GS.DEBUG) over
-  `/PCT.GS/SYSTEM/START` (ProDOS type `$B3`, e.g. with CiderPress). It
+  build. Copy [`gsos/test/GST.DEBUG`](gsos/test/GST.DEBUG) over
+  `/GS.TRANSPORTER/SYSTEM/START` (ProDOS type `$B3`, e.g. with CiderPress). It
   prints `#01`, `#02`... before each start-up step and goes on after 3
   seconds (or a key), then shows a status line for 15 seconds:
   `acc nnnn port pppp 32:xx 31:xx`. `acc` counts the V30's port accesses:
@@ -244,8 +247,8 @@ built to use them.
 | Tool | EmuBuddy | Real PC Transporter |
 |---|---|---|
 | PRODRIVE | tested | not yet |
-| ETHER + PCTPKT with Uthernet II | tested under AEPC (DHCP, ping, HTTP) and PCT.GS (DHCP, ping) | not yet |
-| PCT.GS | phases 1-6 tested | MS-DOS and Windows 3.0 run (slot 6, AppleSqueezer, 2.8 MHz); EMS: 11 MB, EMSTEST and EMS4TEST all OK; coloured text and composite colours OK; drive D: OK |
+| ETHER + PCTPKT with Uthernet II | tested under AEPC (DHCP, ping, HTTP) and GS Transporter (DHCP, ping) | not yet |
+| GS Transporter | phases 1-6 tested | MS-DOS and Windows 3.0 run (slot 6, AppleSqueezer, 2.8 MHz); EMS: 11 MB, EMSTEST and EMS4TEST all OK; coloured text and composite colours OK; drive D: OK |
 | PCTPKT with CoGS | written to the CoGS technical reference, not yet run | not yet |
 
 Reports from real hardware are welcome.

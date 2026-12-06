@@ -2255,7 +2255,7 @@ notes	db	'Notes (limits of the PC Transporter',39,'s ProDOS driver):', 13, 10
 	db	' - Long ProDOS names show as 8.3: APPLEWORKS.SYSTEM is APPLEWOR.SYS.', 13, 10
 	db	' - TXT files are converted (CR <-> CR LF); DIR shows their ProDOS size.', 13, 10
 	db	'PRODRIVE /Q hides these notes, PRODRIVE /? shows them with the help.', 13, 10, '$'
-notes_gs db	'Under PCT.GS: REN, MD, writing anywhere in a file and going back in it', 13, 10
+notes_gs db	'Under GS Transporter: REN, MD, writing anywhere in a file, going back in it', 13, 10
 	db	'work too (TXT files are still read and written in order). Notes:', 13, 10
 	db	' - REN takes one file at a time (no wildcards).', 13, 10
 	db	' - Long ProDOS names show as 8.3: APPLEWORKS.SYSTEM is APPLEWOR.SYS.', 13, 10

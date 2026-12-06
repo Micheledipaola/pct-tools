@@ -6,7 +6,7 @@ same bytes. It is also checked against runs in EmuBuddy. The disassembly
 itself is not published (it is Applied Engineering's code); anyone with the
 file can rebuild it (see the end of this document).
 
-This document is the specification PCT.GS is written against
+This document is the specification GS Transporter is written against
 ([GSOS_PORT.md](GSOS_PORT.md)). Addresses like `$21FC` are in
 `AEPC.SYSTEM` 2.04 as loaded at `$2000`.
 
@@ -85,7 +85,7 @@ odd on a read = the 6502 computes the value and the V30 runs the `IN`
 again. `AEPC.SYSTEM` computes the table at start-up (it is not stored in
 the file). The table spans 1 KB (`BF400`-`BF7FF`, even bytes used), and a
 host must write all of it: a real card's RAM starts with junk, so any entry
-left alone routes its ports at random (PCT.GS cleared only 512 bytes until
+left alone routes its ports at random (GS Transporter cleared only 512 bytes until
 6 December 2026: on a real card ports 200-3FF misbehaved, such as EMS's
 2AC-2AD and Ether's 310-315; EmuBuddy's RAM starts at zero and hid it.
 `EMUBUDDY_PCXRAND=1` now starts it with junk). What it writes, for ports 000-1FF:
@@ -201,7 +201,7 @@ year` (1900 + year), returned as a word:
 | 2C5 | minute |
 
 APLCLOCK reads this port. The ProDOS year has no century, so APLCLOCK needs
-its Y2K patch. PCT.GS returns the real year from `ReadTimeHex`, and the
+its Y2K patch. GS Transporter returns the real year from `ReadTimeHex`, and the
 original APLCLOCK 1.3 then sets the right date.
 
 ## 8. Floppy (ports 3F2-3F5)

@@ -90,8 +90,17 @@ cfgread  lda 4                  ; read it into the 32 KB buffer
          sta cfr_buf
          lda 6
          sta cfr_buf+2
-         GSOS $2010;cfop        ; OpenGS
+         GSOS $2010;cfop        ; OpenGS GST.CONFIG
+         bcc :op
+         lda #cfname0           ; not there: the old PCT.CONFIG
+         sta cfop+4
+         GSOS $2010;cfop
+         php
+         lda #cfname            ; saving always writes GST.CONFIG
+         sta cfop+4
+         plp
          bcs :r
+:op
          lda cfop_ref
          sta cfr_ref
          sta cfc_ref
@@ -476,7 +485,8 @@ cfop     dw 3
 cfop_ref dw 0
          adrl cfname
          dw 1
-cfname   strl '1:PCT.CONFIG'
+cfname   strl '1:GST.CONFIG'
+cfname0  strl '1:PCT.CONFIG'          ; the old name, read if GST.CONFIG is not there
 cfrp     dw 4
 cfr_ref  dw 0
 cfr_buf  adrl 0

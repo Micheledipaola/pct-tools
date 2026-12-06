@@ -974,11 +974,11 @@ cfw_ref  dw 0
 cfw_buf  adrl 0
 cfw_req  adrl 0
          adrl 0
-cfg_head asc '# PCT.CONFIG - written by PCT.GS (Open Apple-Esc in PCT.GS changes it)',0D,00
+cfg_head asc '# GST.CONFIG - written by GS Transporter (Open Apple-Esc changes it)',0D,00
 kw_spk   asc 'SPEAKER ',00
 m_off    asc 'OFF',00
-m_pntitle asc 'PCT.GS 0.5 - Settings',00
-m_pnname asc 'PCT.GS - the PC Transporter under GS/OS',00
+m_pntitle asc 'GS Transporter 0.6 - Settings',00
+m_pnname asc 'GS Transporter - the PC Transporter under GS/OS',00
 m_pncopy asc '(C) 2026 Michele Di Paola - MIT License - github.com/Micheledipaola/pct-tools',00
 m_pn1    asc '1   Hard disk image (DISK)',00
 m_pn2    asc '2   Network card for Ether (ETHER)',00
@@ -993,26 +993,26 @@ m_pnauto8 asc 'auto',00
 m_pnauto asc 'auto (640 x 200 with colour burst)',00
 m_pnnow  asc '(now ',00
 m_pnrp   asc ')',00
-m_pnems  asc 'Save, then start PCT.GS again: the EMS size changes then.',00
+m_pnems  asc 'Save, then start GS Transporter again: the EMS size changes then.',00
 emssteps dw 0,$FFFF,512,1024,2048,4096,8192,12288
 m_pnfl   asc 'Floppy changed. Another size (360K/720K): restart the PC (R).',00
 m_pnfile asc 'file ',00
 m_pnpp   asc 'printer port',00
 m_pnmp   asc 'modem port',00
 m_pncom  asc 'Restart the PC (R) so that DOS finds COM1.',00
-m_pnS    asc 'S   Save these settings in PCT.CONFIG',00
+m_pnS    asc 'S   Save these settings in GST.CONFIG',00
 m_pnR    asc 'R   Restart the PC (Control-Alt-Delete)',00
-m_pnA    asc 'A   About PCT.GS',00
-m_pnQ    asc 'Q   Quit PCT.GS',00
+m_pnA    asc 'A   About GS Transporter',00
+m_pnQ    asc 'Q   Quit GS Transporter',00
 m_pnE    asc 'Esc Back to the PC',00
 m_pnedit asc 'Type the path of the image, then Return (Esc: leave it as it was).',00
 m_pnoff  asc 'off',00
 m_pnon   asc 'on',00
 m_pnslot asc 'slot ',00
-m_pnext  asc 'Save, then start PCT.GS again: disk and network change then.',00
-m_pnsaved asc 'Saved in PCT.CONFIG. The disk and the network change at the next start.',00
-m_pnserr asc 'PCT.CONFIG could not be written. GS/OS error $',00
-m_ab1    asc 'PCT.GS 0.5 - the PC Transporter under GS/OS',00
+m_pnext  asc 'Save, then start GS Transporter again: disk and network change then.',00
+m_pnsaved asc 'Saved in GST.CONFIG. The disk and the network change at the next start.',00
+m_pnserr asc 'GST.CONFIG could not be written. GS/OS error $',00
+m_ab1    asc 'GS Transporter 0.6 - the PC Transporter under GS/OS',00
 m_ab2    asc '(C) 2026 Michele Di Paola',00
 m_ab3    asc 'MIT License - github.com/Micheledipaola/pct-tools',00
 m_ab4    asc 'Runs MS-DOS on the Applied Engineering PC Transporter in place of',00

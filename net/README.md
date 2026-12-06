@@ -76,7 +76,7 @@ W5100 MR `03`, RTR `07D0`, and the same bytes by block transfer. mTCP 2020:
 (same MD5).
 
 The CoGS path is written to the CoGS Technical Reference. First run on a
-real CoGS (5 December 2026, under PCT.GS): the card is found (ID `A2`,
+real CoGS (5 December 2026, under GS Transporter): the card is found (ID `A2`,
 STATUS `50`) but did not answer NETINFO. PCTPKT now waits for SYNC to
 move after the flush, as the reference says, before it sends a command;
 `COGSTEST.COM` shows each step.

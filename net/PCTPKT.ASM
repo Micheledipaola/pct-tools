@@ -1127,8 +1127,8 @@ m_banner db 'PCTPKT 1.0 - packet driver for the PC Transporter (Uthernet II / Co
 m_usage	db	'Usage: PCTPKT [0x60..0x80] [/M:xx:xx:xx:xx:xx:xx]',13,10,'$'
 m_inuse	db	'A packet driver is already loaded at that interrupt.',13,10,'$'
 m_noslotio db 'The Ether bridge is not active.',13,10
-	db	'Under PCT.GS: put ETHER and the slot of the network card in',13,10
-	db	'PCT.CONFIG (for example ETHER 4), then start PCT.GS again.',13,10
+	db	'Under GS Transporter: put ETHER and the network card slot in',13,10
+	db	'GST.CONFIG (for example ETHER 4), then start GS Transporter again.',13,10
 	db	'Under AEPC: Control Panel, Configure Drivers, Load Device Driver,',13,10
 	db	'ETHER, give the slot of the network card, then Save Configuration.',13,10,'$'
 m_nocard db	'No Uthernet II or CoGS card answers in slot '

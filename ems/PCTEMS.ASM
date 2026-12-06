@@ -1,4 +1,4 @@
-; PCTEMS.SYS - expanded memory (LIM EMS 4.0) in the IIgs's RAM, for PCT.GS
+; PCTEMS.SYS - expanded memory (LIM EMS 4.0) in the IIgs's RAM, for GS Transporter
 ; (C) 2026 Michele Di Paola - MIT License - github.com/Micheledipaola/pct-tools
 ;
 ; CONFIG.SYS:  DEVICE=C:\PCTEMS.SYS
@@ -1234,12 +1234,12 @@ prhex:  mov cx, 4
         loop .l
         ret
 
-m_hello db 'PCTEMS 1.0 - expanded memory (LIM EMS 4.0) for PCT.GS', 13, 10
+m_hello db 'PCTEMS 1.0 - expanded memory (LIM EMS 4.0) for GS Transporter', 13, 10
         db '(C) 2026 Michele Di Paola - MIT License', 13, 10, '$'
 m_ok    db 'K of expanded memory in the IIgs, page frame at $'
 m_crlf  db 13, 10, '$'
-m_nopc  db 'PCTEMS: PCT.GS is not running here (or is older than 0.5): no EMS.', 13, 10, '$'
-m_noems db 'PCTEMS: PCT.GS has no EMS memory. Put a line like EMS 1024', 13, 10
-        db 'in PCT.CONFIG (or set it in the settings, key 8), then start PCT.GS again.', 13, 10, '$'
+m_nopc  db 'PCTEMS: GS Transporter is not running here (or is older than 0.5): no EMS.', 13, 10, '$'
+m_noems db 'PCTEMS: GS Transporter has no EMS memory. Put a line like EMS AUTO', 13, 10
+        db 'in GST.CONFIG (or key 8 in the settings), then start GS Transporter again.', 13, 10, '$'
 m_over  db 'PCTEMS: DOS uses the memory of the page frame: not installed.', 13, 10, '$'
 m_name2 db 'PCTEMS$$'

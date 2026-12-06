@@ -1,15 +1,15 @@
-# PCTEMS: expanded memory for PCT.GS
+# PCTEMS: expanded memory for GS Transporter
 
 `PCTEMS.SYS` gives MS-DOS expanded memory (LIM EMS 4.0) in the IIgs's own
 RAM, up to 16 MB (an AppleSqueezer GS has 14 MB). `EMS AUTO` in
-`PCT.CONFIG` takes all the free memory but 2 MB. It needs PCT.GS 0.5 or later; under AEPC.SYSTEM it installs nothing.
+`GST.CONFIG` takes all the free memory but 2 MB. It needs GS Transporter 0.6 or later; under AEPC.SYSTEM it installs nothing.
 
 ## Setting it up
 
-1. In `PCT.CONFIG` (next to PCT.GS) add a line with the size in KB, for
-   example `EMS 1024`. Or open the settings in PCT.GS (Open Apple-Esc),
+1. In `GST.CONFIG` (next to GS Transporter) add a line with the size in KB, for
+   example `EMS 1024`. Or open the settings in GS Transporter (Open Apple-Esc),
    press `8` until it shows the size you want, then `S` to save.
-2. Start PCT.GS again. Its start-up screen says
+2. Start GS Transporter again. Its start-up screen says
    `EMS: 1024K in IIgs memory, page frame at $9000`.
 3. Copy `PCTEMS.SYS` to the PC's `C:\` and add to `CONFIG.SYS`:
    `DEVICE=C:\PCTEMS.SYS`
@@ -37,4 +37,4 @@ all the time will be slow.
 | `EMSTEST.ASM`, `EMSTEST.COM` | writes every free page through every window, reads them back |
 | `EMS4TEST.ASM`, `EMS4TEST.COM` | checks the LIM 4.0 functions (names, move/exchange, reallocation, several pages at once, the whole and partial map) |
 
-How PCT.GS and the driver talk is in `docs/GSOS_PORT.md`.
+How GS Transporter and the driver talk is in `docs/GSOS_PORT.md`.
