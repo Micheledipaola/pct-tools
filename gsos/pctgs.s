@@ -72,7 +72,7 @@ start    phk
          jsr fcwhy
          jmp idle
 :found   lda slot
-         jsr puthex8
+         jsr putdig
          jsr boxend
          jsr dstep
          dw $02
@@ -128,7 +128,7 @@ start    phk
          ldx #m_eth
          jsr puts
          lda eth_slot
-         jsr puthex8
+         jsr putdig
          jsr newline
 :noeth
 * -- hard disk --
@@ -148,7 +148,7 @@ start    phk
 :hdok    ldx #m_cylh
          jsr puts
          lda hdcyl
-         jsr puthex16
+         jsr putdec
          ldx #m_cyl
          jsr puts
          jsr newline
@@ -2753,7 +2753,7 @@ hdopen2  stz hd2on
          ldx #m_cylh
          jsr puts
          lda hd2cyl
-         jsr puthex16
+         jsr putdec
          jsr newline
 :r       rts
 :err     pha
@@ -3037,7 +3037,10 @@ cardcopy sta cdir
          bra :sect
 :r       rts
 
-showstat lda #22
+showstat lda dbgon              ; the disk counters: debug build only
+         bne :go
+         rts
+:go      lda #22
          sta row
          stz col
          ldx #m_stat
@@ -3406,6 +3409,15 @@ puthex8  pha
          rep #$20
          rts
 
+* one digit (A, 0-9)
+putdig   and #$000F
+         clc
+         adc #'0'
+         sep #$20
+         jsr putc
+         rep #$20
+         rts
+
 * ---- data ----
 userid   dw 0
 slot     dw 0
@@ -3464,7 +3476,7 @@ m_run asc 'V30 running the BIOS.'
  dfb $00
 m_hd asc 'PC hard disk: '
  dfb 0
-m_cylh asc 'last cylinder $'
+m_cylh asc 'last cylinder '
  dfb 0
 m_cyl asc ' (4 heads, 17 sectors)'
  dfb 0
