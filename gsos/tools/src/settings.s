@@ -81,7 +81,11 @@ settings jsr cfgload            ; GST.CONFIG into cfbuf (cflen 0: none yet)
 setdraw  phb
          phk
          plb
-         pha
+         jsr frame
+         plb
+         rtl
+* the frame of Settings and Diagnostics: controls, big icon, a line
+frame    pha
          pha
          TOOL $1C04             ; GetPort
          TOOL $1010             ; DrawControls
@@ -98,8 +102,7 @@ setdraw  phb
          pea 126
          pea 166
          TOOL $3C04             ; LineTo
-         plb
-         rtl
+         rts
 
 * a ... button (20-23): a file for the box beside it (10-13)
 setpick  sec

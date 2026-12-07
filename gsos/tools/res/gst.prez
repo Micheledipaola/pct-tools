@@ -150,3 +150,18 @@ rWindParam1((24, 16, 194, 624), S['w_set'],
 	button(2, 156, 434, 512, S['b_cancel'], key = 0x1B),
 	button(1, 156, 524, 604, S['b_save'], flag = 1, key = 0x0D),
 	frameBits = 0x80A0, id = 1)
+
+# ---- Diagnostics: the same frame; the values are drawn by src/diag.s ----
+for i, t in enumerate([S['d_slot'], S['d_nf'], S['d_unset'], S['d_free'], S['d_found'], S['d_none']]):
+	rPString(t, id = 0x1101 + i)
+for i, t in enumerate(S['d_ports'] + [S['d_card'], S['d_disk'], S['d_sport']]):
+	rPString(t, id = 0x1111 + i)
+DY = 14                                 # rows: 6, 20, ...
+rWindParam1((24, 16, 194, 624), S['w_diag'],
+	label(62, 0, 124, S['s_name'], 1),
+	label(76, 0, 124, S['s_what2'], 1, 20),
+	*[label(6 + DY * i, LX, 246, S[k]) for i, k in enumerate(
+		['l_pct', 'l_net', 'l_bios', 'l_c', 'l_d', 'l_a', 'l_b', 'l_mem', 'l_sys'])],
+	label(6, 440, 604, S['l_slots']),
+	button(1, 156, 524, 604, S['b_ok'], flag = 1, key = 0x0D),
+	frameBits = 0x80A0, id = 2)

@@ -119,9 +119,10 @@ domenu   lda tdata              ; the item
 :4       cmp #I_SETUP
          bne :5
          jmp settings
-:5       cmp #I_NEWLN
-         beq :ny
-         cmp #I_DIAG
+:5       cmp #I_DIAG
+         bne :6
+         jmp diag
+:6       cmp #I_NEWLN
          beq :ny
          cmp #I_RAM
          beq :ny
@@ -159,6 +160,7 @@ fatal    pha                    ; no tools: a system death message,
 
          put disk.s
          put settings.s
+         put diag.s
          put setico.s
 
 * ---- data ----

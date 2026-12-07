@@ -12,7 +12,7 @@ one at a time.
 | File | Enlarge Disk… (a bigger copy of a PC hard disk, 24 or 32 MB; checks the room first) | done |
 | File | Close, Quit | done |
 | Edit | Undo, Cut, Copy, Paste, Clear (for desk accessories) | done |
-| Card | Diagnostics… (finds the card, its slot, the IIgs) | planned |
+| Card | Diagnostics… (the card, the network card, AEPCBIOS, the disks, the IIgs, the slots) | done |
 | Card | Test the Card's RAM… (like AE's PCTRAM) | planned |
 | Card | Settings… (GST.CONFIG in a window like a Control Panel) | done |
 
@@ -49,6 +49,19 @@ comment, or goes at the end. The window is `rWindParam1 1` in
 `res/gst.prez` (edit lines, pop-ups and radio buttons are written out
 field by field there, as prez has no templates for them); the code is
 `src/settings.s`. `mkseticon.py` makes the icon at twice its size.
+
+## Diagnostics
+
+*Card → Diagnostics…* shows, in the same frame as Settings, what GS
+Transporter will find: the PC Transporter's slot (found the way GS
+Transporter finds it, without writing to the card's RAM), the network
+card of `ETHER` (told apart as PCTPKT does: CoGS answers `A2` at its ID
+register, a W5100 reads its address registers back), whether `AEPCBIOS`
+is where GS Transporter looks (`1:` then `*/GST`), the size of each disk
+in `GST.CONFIG` (two-part disks: both parts) or that it is not there,
+the IIgs memory (total and free), the GS/OS version (System 6.0.1 is
+GS/OS 4.0.2), and for each slot the built-in port or the card the
+Control Panel has chosen. The code is `src/diag.s`.
 
 ## Translations
 
