@@ -13,7 +13,7 @@ one at a time.
 | File | Close, Quit | done |
 | Edit | Undo, Cut, Copy, Paste, Clear (for desk accessories) | done |
 | Card | Diagnostics… (the card, the network card, AEPCBIOS, the disks, the IIgs, the slots) | done |
-| Card | Test the Card's RAM… (like AE's PCTRAM) | planned |
+| Card | Test the Card's RAM… (a super hi-res picture of the card, its 24 chips coloured as they are tested) | done |
 | Card | Settings… (GST.CONFIG in a window like a Control Panel) | done |
 
 ## PC hard disks
@@ -62,6 +62,24 @@ in `GST.CONFIG` (two-part disks: both parts) or that it is not there,
 the IIgs memory (total and free), the GS/OS version (System 6.0.1 is
 GS/OS 4.0.2), and for each slot the built-in port or the card the
 Control Panel has chosen. The code is `src/diag.s`.
+
+## RAM test
+
+*Card → Test the Card's RAM…* writes all 768 KB of the card and reads
+them back through its pointer and data registers (`$CF00`-`$CF03`), with
+the V30 halted and the DRAM refresh on, pass after pass until Esc: first
+a pattern that differs at every address (it finds address faults and
+missing memory), then `$00`, `$FF`, `$55`, `$AA`. The screen switches to
+super hi-res 320 mode with a drawing of the card (`mkcard.py` makes it:
+`art/card.png` is a preview, `src/card.s` the palette, the packed
+picture and the chips' rectangles); its 24 RAM chips turn yellow while
+tested, green when good, red when a bit came back wrong. The chips are
+4464s (64K × 4): card RAM 64K × r is row r of the two left columns, the
+low nibble in the left chip, and from 384 KB on the same in the two right
+columns, as AE's PCTRAM marks them. Esc stops; a key brings the desktop
+back. (In EmuBuddy the last 64 KB, `$B0000`-`$BFFFF`, is the 16 KB CGA
+memory repeated, so there two chips come out red; a real card is plain
+RAM there.)
 
 ## Translations
 

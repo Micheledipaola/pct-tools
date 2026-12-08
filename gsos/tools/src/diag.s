@@ -558,7 +558,7 @@ dputc    ldx dd                 ; a character (if there is room)
          pha
          lda: 0,x
          and #$00FF
-         cmp #DV-1
+         cmp dmax
          bcs :full
          inc a
          sep #$20
@@ -653,9 +653,11 @@ pctfind  php
          stal $00CF05
          stal $00CF06
          lda #3
+         sta dmode
          jsr :win
          beq :yes
          lda #1
+         sta dmode
          jsr :win
          beq :yes
 :no      dec dsl
@@ -721,6 +723,8 @@ ethfind  lda deth
          rts
 * ---- data ----
 dpct     dw 0
+dmode    dw 0                   ; the window selection that answered: 3, 1
+dmax     dw DV-1                ; the longest text dputc makes
 deth     dw 0
 dethk    dw 0
 dsl      dw 0

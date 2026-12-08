@@ -165,3 +165,10 @@ rWindParam1((24, 16, 194, 624), S['w_diag'],
 	label(6, 440, 604, S['l_slots']),
 	button(1, 156, 524, 604, S['b_ok'], flag = 1, key = 0x0D),
 	frameBits = 0x80A0, id = 2)
+
+# ---- RAM test (src/ramtest.s): its alerts and the texts of its screen ----
+rAlertString(al('a_ramask'), id = 15)
+rAlertString(al('a_nocard'), id = 16)
+for i, k in enumerate(['t_title', 't_pass', 't_write', 't_check', 't_addr', 't_found',
+		't_bad', 't_good', 't_errs', 't_testing', 't_esc', 't_end', 't_nomap']):
+	rPString(S[k], id = 0x1120 + i)
