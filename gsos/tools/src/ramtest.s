@@ -15,8 +15,9 @@ RGOOD    = 10
 RBAD     = 9
 RTEST    = 11
 RCHIP    = 6
-RTEXT    = 12
-RTITLE   = 14
+RTEXT    = 0                    ; black on white, as the rest
+RTITLE   = 0
+RSILK    = 8
 
 ramtest  lda #A_RAMASK
          jsr alert
@@ -297,19 +298,42 @@ scrnon   TOOL $9004             ; HideCursor
          TOOL $2604             ; ClipRect
          pea 0
          TOOL $9C04             ; SetTextMode: copy
-         lda #rbuf         ; the title
+         lda #rbuf              ; the title, in the middle of the bar
          jsr rclr
          lda #$1120
          jsr dres
+         pha
+         lda pbank
+         pha
+         pea rbuf
+         TOOL $A904             ; StringWidth
+         pla
+         sta rtw
+         lda #320
+         sec
+         sbc rtw
+         lsr
+         sta rtx
+         sec                    ; white behind it
+         sbc #6
+         sta trect+2
+         clc
+         adc rtw
+         adc #12
+         sta trect+6
+         lda #trect
+         sta rcp
+         lda #RBG
+         jsr rpaint
          lda #RTITLE
          ldx #RBG
          jsr rcolors
          lda #rbuf
-         ldx #8
-         ldy #11
+         ldx rtx
+         ldy #10
          jsr rtext
          lda #m_pct             ; the board's silkscreen
-         ldx #RTEXT
+         ldx #RSILK
          stx rfc
          ldx #2
          stx rbc
@@ -660,6 +684,9 @@ rlx      dw 0
 rfc      dw 0
 rbc      dw 0
 rtp      dw 0
+rtw      dw 0
+rtx      dw 0
+trect    dw 1,0,12,0
 roldp    adrl 0
 rmscb    dw 0
 uerr     ds NUNITS*2

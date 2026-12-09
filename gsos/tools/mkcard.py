@@ -7,7 +7,7 @@ from PIL import Image, ImageDraw
 
 PAL = [  # IIgs colours: 4 bits each of red, green, blue
     (0x0, 0x0, 0x0),   # 0 black
-    (0x1, 0x2, 0x7),   # 1 background, dark blue
+    (0xF, 0xF, 0xF),   # 1 background: white, as the desktop's windows
     (0x1, 0x5, 0x3),   # 2 board green
     (0x3, 0x8, 0x4),   # 3 board, lighter (traces, edges)
     (0xD, 0xA, 0x3),   # 4 gold
@@ -27,6 +27,12 @@ W, H = 320, 200
 im = Image.new('P', (W, H), 1)
 im.putpalette([c * 17 for rgb in PAL for c in rgb])
 d = ImageDraw.Draw(im)
+
+# a title bar as GS/OS windows have: lines, the title (drawn at run time,
+# on white) in the middle
+for y in range(2, 11, 2):
+    d.line([(4, y), (315, y)], fill = 0)
+d.line([(0, 12), (319, 12)], fill = 0)
 
 # the photo's layout (640 x 208) to the screen: x * SX, y * SY (pixels are
 # taller than wide in 320 mode)
