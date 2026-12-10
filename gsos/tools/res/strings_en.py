@@ -115,4 +115,6 @@ S = {
  't_esc':       "Esc stops the test.",
  't_end':       "Stopped. Press a key.",
  't_nomap':     "(no chip map for this card)",
+ 'l_vid':       'PC screen:',
+ 'v_items':     ['Super Hi-Res', 'Color Switch', 'Auto'],
 }

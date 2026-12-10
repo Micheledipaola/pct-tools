@@ -398,7 +398,7 @@ GS/OS calls are not allowed at interrupt time. So the handler splits the work:
 | Shared folders | The mailbox commands PRODRIVE uses (`$C0`–`$CC`), answered by GS/OS calls on any FST. Later, new commands for long names, `SET_MARK` and rename, which lift PRODRIVE's limits |
 | Timer | 18.2 Hz from a Heartbeat task (60 Hz) or the scan-line interrupt, delivered as PC IRQ0 |
 | Keyboard | Event Manager key events → PC scancodes (map from `AEPCKEY.GS`) |
-| Mouse | Event Manager mouse → the protocol AE's mouse driver gives the PC |
+| Mouse | The ADB mouse, read from the hardware, as a Mouse Systems serial mouse (COM2, AE's MOUSECOM: two readings per packet) and a Microsoft InPort bus mouse (23C-23F, IRQ 2, AE's MOUSE); the PC's driver picks one |
 | Clock | `ReadTimeHex`, given to the BIOS/DOS at start |
 | Speaker | Sound Manager / Ensoniq square wave |
 | Printer, serial | Reimplemented: AE's 6502 drivers cannot run under GS/OS. Serial through the SCC, printing through the Print Manager or the serial port |

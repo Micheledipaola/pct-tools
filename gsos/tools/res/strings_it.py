@@ -110,4 +110,6 @@ S = {
  't_esc':       "Esc ferma il test.",
  't_end':       "Fermato. Premi un tasto.",
  't_nomap':     "(mappa dei chip non disponibile)",
+ 'l_vid':       'Schermo PC:',
+ 'v_items':     ['Super Hi-Res', 'Color Switch', 'Auto'],
 }

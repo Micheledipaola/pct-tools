@@ -37,6 +37,16 @@ GSOS     MAC
          adrl ]2
          <<<
 
+* debug build: DEBUG = 1 (then dbgon is 1: step by step, status lines).
+* In the normal build the steps are not even assembled.
+DEBUG    = 0
+STEP     MAC
+         DO DEBUG
+         jsr dstep
+         dw ]1
+         FIN
+         <<<
+
 * toolbox call
 TOOL     MAC
          ldx #]1
@@ -62,8 +72,7 @@ start    phk
 * -- find the card --
          ldx #m_find
          jsr puts
-         jsr dstep
-         dw $01
+         STEP $01
          jsr findcard
          bcc :found
          ldx #m_nocard
@@ -74,13 +83,11 @@ start    phk
 :found   lda slot
          jsr putdig
          jsr boxend
-         jsr dstep
-         dw $02
+         STEP $02
          jsr ramaepc            ; files on the card's RAM disk? ask first
 
 * -- reset the V30, clear the routing table --
-         jsr dstep
-         dw $03
+         STEP $03
          jsr cardreset
          ldx #m_reset
          jsr puts
@@ -89,8 +96,7 @@ start    phk
 * -- load the BIOS --
          ldx #m_bios
          jsr puts
-         jsr dstep
-         dw $04
+         STEP $04
          jsr loadbios
          bcc :biosok
          pha
@@ -111,17 +117,20 @@ start    phk
          jsr newline
 
 * -- settings, shared folders, network --
-         jsr dstep
-         dw $05
+         STEP $05
          jsr cfgread
-         jsr dstep
-         dw $06
+         STEP $06
          jsr fdinit
-         jsr dstep
-         dw $07
+         STEP $07
          jsr hwprobe
-         jsr dstep
-         dw $08
+         jsr vidcalc            ; the PC's picture: SHR or the Color Switch
+         ldx #m_vshr
+         lda vid_shr
+         bne :vs
+         ldx #m_vsw
+:vs      jsr puts
+         jsr newline
+         STEP $08
          jsr emsinit
          lda eth_slot
          beq :noeth
@@ -134,8 +143,7 @@ start    phk
 * -- hard disk --
          ldx #m_hd
          jsr puts
-         jsr dstep
-         dw $09
+         STEP $09
          jsr hdopen
          bcc :hdok
          pha
@@ -153,23 +161,17 @@ start    phk
          jsr puts
          jsr newline
          jsr hdopen2            ; DISK2 in PCT.CONFIG: drive D:
-         jsr dstep
-         dw $0A
+         STEP $0A
          jsr geometry
-:run   jsr dstep
-         dw $0B
+:run         STEP $0B
          jsr scralloc
-         jsr dstep
-         dw $0C
+         STEP $0C
          jsr mouseinit
-         jsr dstep
-         dw $0D
+         STEP $0D
          jsr routing
-         jsr dstep
-         dw $0E
+         STEP $0E
          jsr serinit
-         jsr dstep
-         dw $0F
+         STEP $0F
          jsr irqon
 
 * -- run --
@@ -179,8 +181,7 @@ start    phk
          pla
          sta tstart
          pla
-         jsr dstep
-         dw $10
+         STEP $10
          jsr v30run
          ldx #m_run
          jsr puts
@@ -191,70 +192,54 @@ start    phk
 
 * main loop: serve the V30's port accesses, the disk, the keyboard and
 * the PC's interrupts. Open Apple + Control + Q stops the V30 and quits.
-mainloop   jsr dstep
-         dw $80
+mainloop         STEP $80
          jsr service
          jsr mfast              ; a mouse packet on its way: send it now
-         jsr dstep
-         dw $81
+         STEP $81
          jsr emsdo
-         jsr dstep
-         dw $82
+         STEP $82
          jsr irqagain
-         jsr dstep
-         dw $83
+         STEP $83
          jsr emsmem
-         jsr dstep
-         dw $84
+         STEP $84
          jsr cgaretrace
-         jsr dstep
-         dw $85
+         STEP $85
          jsr screenupd
          lda hdcmd
          beq :key
-         jsr dstep
-         dw $86
+         STEP $86
          jsr hddo
-:key   jsr dstep
-         dw $87
+:key         STEP $87
          jsr dskflush
-         jsr dstep
-         dw $88
+         STEP $88
          jsr sersvc
-         jsr dstep
-         dw $89
+         STEP $89
          jsr fdcsvc
-         jsr dstep
-         dw $8A
+         STEP $8A
          jsr mbpoll
          lda mb_quit
          bne :quit
-         jsr dstep
-         dw $8B
+         STEP $8B
          jsr keyin
          bcs :quit
-         jsr dstep
-         dw $8C
+         STEP $8C
          jsr aehotkey
          jsr modtap
          lda k_panel
          beq :feed
          stz k_panel
-         jsr dstep
-         dw $8D
+         STEP $8D
          jsr panel
          bcs :quit
 :feed
          php                    ; the interrupt handler shares the 8259 state
          sei
-         jsr dstep
-         dw $8E
+         STEP $8E
          jsr kbdfeed
-         jsr dstep
-         dw $8F
+         STEP $8F
          jsr mousepoll
-         jsr dstep
-         dw $90
+         jsr ippoll
+         STEP $90
          jsr picdeliver
          plp
          jsr dpass
@@ -653,8 +638,8 @@ DUALRAM  = $00C800              ; the ports' bytes, $C800 + port
 routing  php
          sei
          jsr claim
-         sep #$30
-         mx %11
+         sep #$20               ; (16-bit X: the table is over 255 bytes)
+         mx %10
          ldx #0
          lda eth_slot           ; no network card: skip its ports
          bne :tab
@@ -761,6 +746,10 @@ routetab dw $02A8               ; EMS: 2A8 stops the V30, 2A9-2AF RAM only
          dfb $0F               ; 2C0 only: the clock
          dw $0030               ; AE's CGA port: mode set and 6845 writes
          dfb $22
+         dw $023C               ; the bus mouse
+         dfb $FF
+         dw $023E
+         dfb $FF
          dw $02F8               ; COM2: the mouse's 8250
          dfb $FF
          dw $02FA
@@ -880,6 +869,11 @@ portwr   lda acc_port+1
          cmp #$A8
          bne *+5
          jmp emswr
+         and #$FC
+         cmp #$3C               ; 23C-23F: the bus mouse
+         bne *+5
+         jmp ipwr
+         lda acc_port
          cmp #$F8
          bcc :r
          jmp comwr
@@ -951,6 +945,11 @@ portrd   lda acc_port+1
          lda acc_port
          cmp #$C0
          beq :clk
+         and #$FC
+         cmp #$3C               ; 23C-23F: the bus mouse
+         bne *+5
+         jmp iprd
+         lda acc_port
          cmp #$F8
          bcs *+5
          jmp :ff
@@ -1272,360 +1271,8 @@ crtcend  hex 0F0F1F1F2F2F2F
 modereg  hex 2C282D292A2E1E
 
 
-* ---------------- the mouse: a Mouse Systems mouse on COM2 ----------------
-* As AE's MOUSECOM driver: the IIgs mouse is read relative to the centre
-* of its range and put back there; a change becomes a 5-byte Mouse
-* Systems packet ($87 less the buttons, X, Y up, 0, 0), handed to the PC
-* by an 8250 at 2F8-2FE, one byte per IRQ 3.
-
-MCENTER  = 512
-
-mouseinit pea 0                 ; InitMouse: search for the mouse
-         TOOL $1803
-         pea 1                  ; SetMouse: on, no interrupts
-         TOOL $1903
-         pea 0                  ; ClampMouse 0-1023 both ways
-         pea 1023
-         pea 0
-         pea 1023
-         TOOL $1C03
-         jsr mhome
-         lda #5
-         sta m_idx              ; no packet
-         lda #1
-         sta m_iir
-         rts
-
-mhome    pea MCENTER            ; PosMouse to the centre
-         pea MCENTER
-         TOOL $1E03
-         rts
-
-* every pass of the main loop: a packet being sent keeps IRQ 3 coming;
-* otherwise, once a tick, the mouse is read
-mousepoll lda m_idx
-         cmp #5
-         beq :read
-         sep #$20
-         lda #1                 ; data ready
-         sta m_dr
-         lda m_ier              ; receive interrupt on, OUT2 on, none pending
-         and #$01
-         beq :r8
-         lda m_mcr
-         and #$08
-         beq :r8
-         lda m_iir
-         cmp #1
-         bne :r8
-         lda #4
-         sta m_iir
-         lda pic_irr
-         ora #$08
-         sta pic_irr
-:r8      rep #$20
-         rts
-:read    jsr mrd                ; the ADB mouse, then a packet if there
-         lda m_ax               ; is news
-         ora m_ay
-         bne :mv
-         sep #$20
-         lda m_btn
-         ora m_press
-         rep #$20
-         and #$00FF
-         beq :b0
-         lda #$83
-         bra :b1
-:b0      lda #$87
-:b1      cmp m_last
-         bne :mv
-         rts
-:mv      lda m_ax               ; this packet: up to +-127, the rest waits
-         jsr clamp8
-         sta m_dx
-         jsr sext8
-         eor #$FFFF
-         inc a
-         clc
-         adc m_ax
-         sta m_ax
-         lda m_ay
-         jsr clamp8
-         sta m_dy
-         jsr sext8
-         eor #$FFFF
-         inc a
-         clc
-         adc m_ay
-         sta m_ay
-         sep #$20
-         lda #0                 ; Mouse Systems: up is positive
-         sec
-         sbc m_dy
-         sta m_dy
-         lda #$87               ; sync byte, buttons active low
-         sta m_pkt
-         lda m_btn
-         ora m_press
-         beq :btn
-         lda #$83               ; left button down
-         sta m_pkt
-:btn     stz m_press            ; a click shorter than a packet still counts
-         lda m_dx
-         sta m_pkt+1
-         lda m_dy
-         sta m_pkt+2
-         stz m_pkt+3
-         stz m_pkt+4
-         lda m_pkt
-         sta m_last
-         rep #$20
-         stz m_idx
-         rts
-
-* the ADB mouse straight from the hardware: $C027 bit 7 = data, bit 1 =
-* the Y byte is next; $C024 = 7-bit delta, bit 7 of the Y byte = button up.
-* Called often; the deltas add up (doubled: an ADB mouse counts half as
-* finely as a PC mouse) in m_ax, m_ay; a press stays in m_press until sent.
-mrd      php
-         sep #$30
+* ---------------- the PC speaker ----------------
          mx %11
-         ldal $E0C027
-         bpl :r
-         and #$02
-         bne :y
-         ldal $E0C024           ; X
-         jsr :d
-         rep #$20
-         mx %00
-         clc
-         adc m_ax
-         sta m_ax
-         sep #$20
-         mx %11
-         ldal $E0C027
-         bpl :r
-:y       ldal $E0C024           ; Y and the button
-         pha
-         jsr :d
-         rep #$20
-         mx %00
-         clc
-         adc m_ay
-         sta m_ay
-         sep #$20
-         mx %11
-         pla
-         bmi :up
-         lda #1
-         sta m_btn
-         sta m_press
-         bra :r
-:up      stz m_btn
-:r       plp
-         rts
-:d       and #$7F               ; 7-bit signed -> 16-bit, doubled
-         rep #$20
-         mx %00
-         and #$007F
-         cmp #$0040
-         bcc :p
-         ora #$FF80
-:p       asl
-         sep #$20
-         mx %11
-         rts
-         mx %00
-
-* A = byte (-128..127 in the low 8 bits) -> signed 16 bits
-sext8    and #$00FF
-         cmp #$0080
-         bcc :r
-         ora #$FF00
-:r       rts
-
-m_ax     dw 0
-m_ay     dw 0
-m_btn    dw 0
-m_press  dw 0
-
-* while a packet is on its way: the bytes served in a tight loop instead
-* of one per pass of the main loop (the PC's driver reads each on IRQ 4)
-mfast    lda m_idx
-         cmp #5
-         bcs :r
-         lda #60
-         sta mf_n
-:l       jsr mrd
-         php
-         sei
-         jsr mousepoll
-         jsr picdeliver
-         plp
-         jsr service
-         lda m_idx
-         cmp #5
-         bcs :r
-         dec mf_n
-         bne :l
-:r       rts
-mf_n     dw 0
-
-* A (signed 16 bits) -> -128..127, as a byte in A
-clamp8   bmi :neg
-         cmp #128
-         bcc :r
-         lda #127
-         rts
-:neg     cmp #$FF80
-         bcs :r
-         lda #$FF80
-:r       and #$00FF
-         rts
-
-* the 8250 (mx %11): port in acc_port, value in acc_val
-         mx %11
-comwr    lda acc_port
-         sec
-         sbc #$F8
-         tax
-         lda acc_val
-         cpx #0
-         beq :thr
-         cpx #1
-         beq :ier
-         cpx #3
-         beq :lcr
-         cpx #4
-         beq :mcr
-         rts
-:thr     bit m_lcr
-         bpl :r
-         sta m_dll
-:r       rts
-:ier     bit m_lcr
-         bmi :dlm
-         sta m_ier
-         rts
-:dlm     sta m_dlm
-         rts
-:lcr     sta m_lcr
-         rts
-:mcr     and #$1F
-         sta m_mcr
-         bne :irq
-         stz m_ier              ; MCR 0: the mouse resets
-         stz m_lcr
-         lda #1
-         sta m_iir
-         lda #5
-         sta m_idx
-:irq     lda m_mcrold           ; as AE's driver: IRQ 3 when MCR goes
-         cmp #$05               ; from 5 to 4, dropped when it goes from
-         bne :n1                ; 4 to a value without bits 0 and 2
-         lda m_mcr
-         cmp #$04
-         bne :n1
-         lda pic_irr
-         ora #$08
-         sta pic_irr
-:n1      lda m_mcrold
-         cmp #$04
-         bne :n2
-         lda m_mcr
-         and #$05
-         bne :n2
-         lda pic_irr
-         and #$F7
-         sta pic_irr
-:n2      lda m_mcr
-         sta m_mcrold
-         rts
-
-comrd    lda acc_port
-         sec
-         sbc #$F8
-         tax
-         cpx #0
-         beq :rbr
-         cpx #1
-         beq :ier
-         cpx #2
-         beq :iir
-         cpx #3
-         beq :lcr
-         cpx #4
-         beq :mcr
-         cpx #5
-         beq :lsr
-         lda m_iir              ; MSR: CTS, DSR, DCD
-         bne :msr
-         lda #1
-         sta m_iir
-:msr     lda #$B0
-         rts
-:rbr     bit m_lcr
-         bpl :data
-         lda m_dll
-         rts
-:data    lda m_iir              ; the next byte of the packet
-         cmp #4
-         bne :d1
-         lda #1
-         sta m_iir
-:d1      stz m_dr
-         lda m_idx
-         cmp #5
-         bcs :end
-         tax
-         lda m_pkt,x
-         pha
-         stz m_pkt,x
-         inc m_idx
-         pla
-         rts
-:end     lda #0
-         rts
-:ier     bit m_lcr
-         bpl :ie
-         lda m_dlm
-         rts
-:ie      lda m_ier
-         rts
-:iir     lda m_iir
-         rts
-:lcr     lda #$FF
-         rts
-:mcr     lda m_mcr
-         rts
-:lsr     lda m_iir
-         cmp #6
-         bne :l1
-         lda #1
-         sta m_iir
-:l1      lda m_dr
-         ora #$60
-         rts
-         mx %00
-
-m_idx    dw 5
-m_iir    dw 1
-m_ier    dw 0
-m_lcr    dw 0
-m_mcr    dw 0
-m_mcrold dw 0
-m_dll    dw 0
-m_dlm    dw 0
-m_dr     dw 0
-m_tick   dw 0
-ms_st   dw 0
-m_dx     dw 0
-m_dy     dw 0
-m_last   dw $87
-m_pkt    dfb $87,0,0,0,0,0
-
-
 * port 061 (mx %11): bits 0 (timer 2 gate) and 1 (speaker) go to the
 * card's control register as AEPC writes them (bit 1 inverted); a change
 * of the speaker bit clicks the Apple speaker
@@ -1655,7 +1302,6 @@ speaker  lda acc_val
 spk_last dw 0
 spk_chg  dw 0
 PCXPIT   = $00CF28
-
 
 * ---------------- the card's interrupt under GS/OS ----------------
 * BindInt on VRN $17 (IRQ.OTHER). The handler serves the V30's routed
@@ -2186,6 +1832,7 @@ kq_in    dfb 0
 kq_out   dfb 0
 kq       ds 64
 
+ put mouse.s
  put keytab.s
  put mbox.s
  put ether.s
@@ -2212,7 +1859,13 @@ CRTCDAT  = $00CF2D
 CGAMODE  = $00CF2E
 CGACOLOR = $00CF2F
 
-screenupd pha
+screenupd lda vid_shr           ; the picture on the Color Switch: the
+         bne :shr               ; IIgs shows its text screen
+         lda shr_on
+         beq :sr
+         jsr vidoff
+:sr      rts
+:shr     pha
          pha
          TOOL $2503             ; GetTick
          pla
@@ -2240,8 +1893,7 @@ screenupd pha
          lda dpassn
          bne :dk
          rts
-:dk      jsr dstep
-         dw $FF
+:dk         STEP $FF
 :sw      jsr shrinit
          inc shr_on
 :on      ldx tint_t             ; every tint_t (text) or tint_g ticks
@@ -2311,6 +1963,36 @@ shrinit  sep #$20
          stal $00C029
          rep #$20
          rts
+
+* ---- where the PC's picture goes (VIDEO in GST.CONFIG) ----
+* SHR: drawn on the IIgs's Super Hi-Res screen. SWITCH: not drawn - the
+* PC Transporter's own monitor output shows it (AE's Color Switch), and
+* the IIgs keeps all its time for the PC. AUTO: SHR when the CPU runs at
+* VAUTO tenths of a MHz or more (an accelerator), else the Color Switch.
+VAUTO    = 70
+vidcalc  ldx #1
+         lda vid_cfg
+         beq :s
+         ldx #0
+         cmp #1
+         beq :s
+         lda hp_mhz
+         cmp #VAUTO
+         bcc :s
+         ldx #1
+:s       stx vid_shr
+         rts
+* vidoff: back from Super Hi-Res to the text screen
+vidoff   stz shr_on
+         sep #$20
+         lda oldvideo
+         stal $00C029
+         rep #$20
+         rts
+vid_cfg  dw 0                   ; 0 SHR, 1 SWITCH, 2 AUTO
+vid_shr  dw 1
+m_vshr   asc 'PC screen: on Super Hi-Res.',00
+m_vsw    asc 'PC screen: on the Color Switch (the card',27,'s monitor output).',00
 
 * mode from the PC's last write to 3D8: 0 text 80, 1 text 40, 2 graphics
 * 320, 3 graphics 640, 4 and 5: 640 and 320 shown in composite colours. A new mode: palette, SCBs, clear, draw everything.
@@ -2518,6 +2200,7 @@ idlepoll php
          sei
          jsr kbdfeed
          jsr mousepoll
+         jsr ippoll
          jsr picdeliver
          rep #$30
          ply
@@ -3303,7 +2986,7 @@ hdcloseref dw 0
 * ---- debug: step by step (dbgon = 1 in the debug build) ----
 * Before each startup call: "#nn" and a key. In the main loop the same
 * for the first 2 passes, numbers from $80.
-dbgon    dw 0
+dbgon    dw DEBUG
 dstepn   dw 1
 ds_vbl   dw 0
 dpassn   dw 0

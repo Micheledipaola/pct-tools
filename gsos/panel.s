@@ -8,10 +8,16 @@
 PNROWB   = 160                  ; bytes per row of the panel buffer
 
          mx %00
-panel    lda shr_on             ; only once the PC screen is up
+panel    stz pn_shr             ; with the Color Switch: Super Hi-Res
+         lda shr_on             ; just while the panel is open
          bne :go
-         clc
+         lda vid_shr
+         beq :tmp
+         clc                    ; (SHR: only once the PC screen is up)
          rts
+:tmp     jsr shrinit
+         inc shr_on
+         inc pn_shr
 :go      php
          sei
          jsr claim
@@ -141,6 +147,9 @@ pndo     stz pn_close
          cmp #'2'
          bne *+5
          jmp :eth
+         cmp #'V'
+         bne *+5
+         jmp :vid
          cmp #'3'
          bne *+5
          jmp :spk
@@ -294,6 +303,13 @@ pndo     stz pn_close
          lda #m_pnems
          sta pn_msg
          rts
+:vid     lda vid_cfg            ; SHR -> Color Switch -> auto -> SHR
+         inc
+         cmp #3
+         bcc :vd
+         lda #0
+:vd      sta vid_cfg
+         jmp vidcalc
 :comp    lda comp_on            ; off -> auto -> on -> off
          inc
          cmp #3
@@ -582,7 +598,7 @@ pnbuild  ldy #0                 ; blue bars, grey inside
          bne :v9s
          ldx #m_pnoff
          jsr pnsval
-         bra :help
+         bra :scr
 :v9s     jsr pnlb
          ldx #m_pnslot
          jsr pnstr
@@ -590,6 +606,18 @@ pnbuild  ldy #0                 ; blue bars, grey inside
          ora #$0030
          jsr pnch
          jsr pnrb
+:scr     ldx #m_pnshr           ; where the picture goes
+         lda vid_cfg
+         beq :vv
+         ldx #m_pnsw
+         cmp #1
+         beq :vv
+         ldx #m_pnvas
+         lda vid_shr
+         bne :vv
+         ldx #m_pnvaw
+:vv      ldy #16*PNROWB+48
+         jsr pnsval
 :help    lda #3                 ; the help, on the right
          sta pw_r
          lda #55
@@ -1088,6 +1116,20 @@ cfgsave  ldx #0                 ; the text, in the 32 KB buffer after the
          jsr cfput
          lda #13
          jsr cfput
+         ldx #kw_video          ; VIDEO SHR / SWITCH / AUTO
+         jsr cfputs
+         lda #' '
+         jsr cfput
+         ldx #kw_shr
+         lda vid_cfg
+         beq :kv
+         ldx #kw_switch
+         cmp #1
+         beq :kv
+         ldx #kw_auto
+:kv      jsr cfputs
+         lda #13
+         jsr cfput
          lda spk_off            ; SPEAKER OFF
          beq :w
          ldx #0
@@ -1299,6 +1341,7 @@ pn_key   dw 0
 pn_edit  dw 0
 pn_about dw 0
 pn_close dw 0
+pn_shr   dw 0
 pn_quit  dw 0
 pn_msg   dw 0
 pn_err   dw 0
@@ -1350,16 +1393,16 @@ m_pnnone asc 'none',00
 m_pndots asc '...',00
 m_pnauto8 asc 'auto',00
 * the settings: names, rows (offsets), keys (as typed), help
-PNITEMS  = 13
+PNITEMS  = 14
 pnlab    dw m_pl0,m_pl1,m_pl2,m_pl3,m_pl4,m_pl5,m_pl6,m_pl7,m_pl8,m_pl9
-         dw m_pl10,m_pl11,m_pl12
+         dw m_pl13,m_pl10,m_pl11,m_pl12
 pnselo   dw 6*PNROWB,7*PNROWB,8*PNROWB,9*PNROWB,10*PNROWB,11*PNROWB
-         dw 12*PNROWB,13*PNROWB,14*PNROWB,15*PNROWB
+         dw 12*PNROWB,13*PNROWB,14*PNROWB,15*PNROWB,16*PNROWB
          dw 17*PNROWB,18*PNROWB,19*PNROWB
-pnselk   asc '1D67839452SRQ'
+pnselk   asc '1D67839452VSRQ'
          dfb 0
 pnhelp   dw m_ph0,m_ph1,m_ph2,m_ph3,m_ph4,m_ph5,m_ph6,m_ph7,m_ph8,m_ph9
-         dw m_ph10,m_ph11,m_ph12
+         dw m_ph13,m_ph10,m_ph11,m_ph12
 pnleg    dw m_pk1,m_pk2,m_pk3,m_pk4,m_pk5,m_pk6,m_pk7
 m_pl0    asc 'Hard disk C:',00
 m_pl1    asc 'Hard disk D:',00
@@ -1374,6 +1417,7 @@ m_pl9    asc 'Network card (Ether)',00
 m_pl10   asc 'Save settings',00
 m_pl11   asc 'Restart the PC',00
 m_pl12   asc 'Quit GS Transporter',00
+m_pl13   asc 'PC screen',00
 m_ph0    asc 'The hard disk image the PC starts from (DISK). Return, then type its ProDOS path; a disk in two files: path + path2.',0D,0D
          asc 'Changes at the next start.',00
 m_ph1    asc 'A second hard disk, D: (DISK2). Return, then its path (or path + path2); empty: no D:.',0D,0D
@@ -1395,6 +1439,12 @@ m_ph9    asc 'The network card in the IIgs for the Ether bridge and PCTPKT (ETHE
 m_ph10   asc 'Write these settings in GST.CONFIG, next to GS Transporter.',00
 m_ph11   asc 'Control-Alt-Delete to the PC, then back to it.',00
 m_ph12   asc 'Leave GS Transporter and go back to GS/OS.',00
+m_ph13   asc 'Where the PC',27,'s picture goes (VIDEO): Super Hi-Res, the Color Switch (the card',27,'s own monitor output: the IIgs gives all its time to the PC), or auto: Super Hi-Res with an accelerator (7 MHz or more).',0D,0D
+         asc 'Changes at once.',00
+m_pnshr  asc 'Super Hi-Res',00
+m_pnsw   asc 'Color Switch',00
+m_pnvas  asc 'auto: Super Hi-Res',00
+m_pnvaw  asc 'auto: Color Switch',00
 m_pk1    dfb $18,$19
          asc '     Select item',00
 m_pk2    dfb $1B,$1A

@@ -34,10 +34,17 @@ included) and serves everything the PC asks for through GS/OS:
 - **Screen** on the IIgs's own Super Hi-Res, no Color Switch needed: every
   CGA mode, text in the CGA's 16 colours (a palette per text row),
   blinking, and the 16 composite colours of games written for composite
-  monitors.
-- **Keyboard and mouse** (a Mouse Systems mouse on COM2, read straight
-  from the ADB hardware), the IIgs clock for DOS, card interrupts through
-  GS/OS. Open Apple + 1 ... 0 = F1 ... F10; Open Apple or Option + another
+  monitors. Or, with AE's Color Switch, on the card's own monitor output
+  (`VIDEO SWITCH`): the IIgs then gives all its time to the PC, much
+  quicker at 2.8 MHz. `VIDEO AUTO` picks Super Hi-Res with an
+  accelerator (7 MHz or more), the Color Switch without one.
+- **Keyboard and mouse**, the IIgs clock for DOS, card interrupts through
+  GS/OS. The IIgs mouse (read straight from the ADB hardware) is two mice
+  at once, as AE's two drivers make it: a Mouse Systems serial mouse on
+  COM2 (each packet carries two readings, as AE's MOUSECOM sends them)
+  and a Microsoft InPort bus mouse at 23C, IRQ 2 (AE's MOUSE), which the
+  PC reads whenever it wants: quicker and smoother in Windows (its driver
+  "Microsoft, or IBM PS/2"). Open Apple + click = the right button. Open Apple + 1 ... 0 = F1 ... F10; Open Apple or Option + another
   key = Alt + key; Open Apple or Option pressed and let go alone = Alt
   (Windows: the menu bar).
 - **Shared folders**: PRODRIVE on any GS/OS volume, including names that
@@ -53,7 +60,7 @@ included) and serves everything the PC asks for through GS/OS:
   screen more often. An AppleSqueezer is recognised (board and core).
 - **Settings panel** (Open Apple-Esc), laid out like a PC's BIOS setup:
   hard disks C: and D:, floppies, EMS, speaker, composite colours,
-  printer, COM1, network; save, restart the PC, quit. Up/down arrows
+  printer, COM1, network, PC screen; save, restart the PC, quit. Up/down arrows
   pick a line, Return changes it (or asks for a path), left/right
   arrows go to the About screen; help for each line on the right.
 
@@ -79,7 +86,9 @@ Open problems on the real card:
 - **Windows draws windows and menus slowly.** At 2.8 MHz copying the PC's
   16 KB screen to the Super Hi-Res screen takes about 0.3 s. Since 5
   December the PC is served between pieces of the copy, which helped.
-- **The mouse** is still a little slow (double clicks now work).
+- **The mouse** is still a little slow (double clicks now work). Since 10
+  December: two readings per Mouse Systems packet, slow moves no longer
+  doubled, and the InPort bus mouse; to be checked on the real card.
 - **Alt in Windows**: fixed on 5 December 2026, to be checked on the real
   card. The scan codes now also go to port 60, where Windows's
   `KEYBOARD.DRV` reads them (AE's BIOS reads port 64), and Alt+F no longer

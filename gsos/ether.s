@@ -86,6 +86,7 @@ eth_reg  dw 0
 *   ETHER 4                          the slot of the network card
 *   EMS 1024 [LOW]                   expanded memory in KB (see ems.s)
 *   COMPOSITE AUTO                   CGA composite colours: OFF, AUTO, ON
+*   VIDEO SHR                        the PC's picture: SHR, SWITCH, AUTO
 cfgread  lda 4                  ; read it into the 32 KB buffer
          sta cfr_buf
          lda 6
@@ -181,7 +182,25 @@ cfparse  sep #$20
          jsr cfkw
          bcc :sk1
          jmp :ems
-:sk1     ldx #kw_comp-kwtab
+:sk1     ldx #kw_video-kwtab
+         jsr cfkw
+         bcc :sk1v
+         jsr cfsp               ; VIDEO SHR / SWITCH / AUTO
+         ldx #kw_switch-kwtab
+         jsr cfkw
+         bcc :vi1
+         lda #1
+         sta vid_cfg
+         jmp :skip
+:vi1     ldx #kw_auto-kwtab
+         jsr cfkw
+         bcc :vi2
+         lda #2
+         sta vid_cfg
+         jmp :skip
+:vi2     stz vid_cfg            ; SHR (or anything else)
+         jmp :skip
+:sk1v    ldx #kw_comp-kwtab
          jsr cfkw
          bcc :sk2
          jsr cfsp               ; COMPOSITE OFF / AUTO / ON
@@ -491,6 +510,9 @@ kw_comp  asc 'COMPOSITE',00
 kw_auto  asc 'AUTO',00
 kw_on    asc 'ON',00
 kw_low   asc 'LOW',00
+kw_video asc 'VIDEO',00
+kw_shr   asc 'SHR',00
+kw_switch asc 'SWITCH',00
 cf_len   dw 0
 cf_num   dw 0
 cf_t     dw 0

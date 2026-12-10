@@ -4,7 +4,7 @@
 * Only the settings that were changed are rewritten: every other line of
 * GST.CONFIG, comments too, stays as it was.
 
-NK       = 10                   ; settings
+NK       = 11                   ; settings
 SL       = 102                  ; a setting's text: length byte + 101
 A_CFGERR = 14
 
@@ -232,7 +232,7 @@ setfill  ldy #0
          cpy #NK*2
          bcc :k
          rts
-sfill    dw fpath,fpath,fpath,fpath,fems,feth,fspk,fcomp,fprn,fcom
+sfill    dw fpath,fpath,fpath,fpath,fems,feth,fspk,fcomp,fprn,fcom,fvid
 
 fpath    lda sk                 ; DISK, DISK2, FLOPPYA, FLOPPYB: boxes 10-13
          lsr
@@ -328,6 +328,18 @@ fcom     ldx #w_port2           ; COM1: 47 off, 48 modem port, 49 printer
          lda #47
 :r       jmp radio
 
+fvid     ldx #w_switch          ; VIDEO: pop-up 32, $321 SHR, $322 the
+         jsr vtok               ; Color Switch, $323 auto
+         lda #$322
+         bcc :s
+         ldx #w_auto
+         jsr vtok
+         lda #$323
+         bcc :s
+         lda #$321
+:s       ldx #32
+         jmp setval
+
 * ---- the controls -> text, at A (sbase or snew) ----
 setread  sta sdst0
          ldy #0
@@ -344,7 +356,7 @@ setread  sta sdst0
          cpy #NK*2
          bcc :k
          rts
-sread    dw rpath,rpath,rpath,rpath,rems,reth,rspk,rcomp,rprn,rcom
+sread    dw rpath,rpath,rpath,rpath,rems,reth,rspk,rcomp,rprn,rcom,rvid
 
 rpath    lda sk
          lsr
@@ -429,6 +441,17 @@ rprn     ldx #44
          lda #p_off
          bra rputb
 :r       rts
+rvid     ldx #32
+         jsr getval
+         tax
+         lda #p_switch
+         cpx #$322
+         beq :p
+         lda #p_auto
+         cpx #$323
+         beq :p
+         lda #p_shr
+:p       jmp rput
 rcom     ldx #48
          jsr getval
          tax
@@ -970,13 +993,15 @@ kwtab    asc 'DISK',00,00,00,00,00,00
          asc 'COMPOSITE',00
          asc 'PRINTER',00,00,00
          asc 'COM1',00,00,00,00,00,00
+         asc 'VIDEO',00,00,00,00,00
 * without a line in GST.CONFIG (as GS.TRANSPORTER starts)
-dflt     dw p_none,p_none,p_none,p_none,p_off,p_off,p_on,p_auto,lptdef,p_off
-soff     dw 0,SL,SL*2,SL*3,SL*4,SL*5,SL*6,SL*7,SL*8,SL*9
+dflt     dw p_none,p_none,p_none,p_none,p_off,p_off,p_on,p_auto,lptdef,p_off,p_shr
+soff     dw 0,SL,SL*2,SL*3,SL*4,SL*5,SL*6,SL*7,SL*8,SL*9,SL*10
 emskb    dw 512,1024,2048,4096,8192,12288
 emsp     dw p_off,p_auto,p_512,p_1024,p_2048,p_4096,p_8192,p_12288
 w_off    asc 'OFF',00
 w_auto   asc 'AUTO',00
+w_switch asc 'SWITCH',00
 w_on     asc 'ON',00
 w_port1  asc 'PORT1',00
 w_port2  asc 'PORT2',00
@@ -984,6 +1009,8 @@ p_none   dfb 0
 p_off    str 'OFF'
 p_on     str 'ON'
 p_auto   str 'AUTO'
+p_shr    str 'SHR'
+p_switch str 'SWITCH'
 p_port1  str 'PORT1'
 p_port2  str 'PORT2'
 p_dig    str '0'
