@@ -12,7 +12,7 @@ for real hardware and were developed and tested in the
 | Tool | What it does |
 |---|---|
 | [`prodrive/`](prodrive/) | **PRODRIVE.COM**: a ProDOS directory as a DOS drive (`DIR`, `COPY`, `TYPE`, `DEL`...), with ProDOS text files read and written as DOS text. Under GS Transporter also `REN`, `MD`, `RD` and writing anywhere in a file |
-| [`gsos/`](gsos/), [`docs/GSOS_PORT.md`](docs/GSOS_PORT.md) | **GS Transporter** (version 0.7, in progress; called PCT.GS until 0.5): runs MS-DOS on the PC Transporter under GS/OS in place of `AEPC.SYSTEM`. See [GS Transporter](#gs-transporter) below. [`gsos/disk/`](gsos/disk/) builds a 32 MB boot volume |
+| [`gsos/`](gsos/), [`docs/GSOS_PORT.md`](docs/GSOS_PORT.md) | **GS Transporter** (version 0.8, in progress; called PCT.GS until 0.5): runs MS-DOS on the PC Transporter under GS/OS in place of `AEPC.SYSTEM`. See [GS Transporter](#gs-transporter) below. [`gsos/disk/`](gsos/disk/) builds a 32 MB boot volume |
 | [`docs/AEPC_PROTOCOL.md`](docs/AEPC_PROTOCOL.md) | What `AEPC.SYSTEM` does for the V30: start-up, IRQ, every PC port, hard disk, clock, floppy, mailbox |
 | [`tools/dis816.py`](tools/) | 6502/65816 flow-tracing disassembler (Merlin 32 output); with `aepc_cfg.py` it rebuilds a byte-identical source of your own `AEPC.SYSTEM` |
 | [`tools/v30check/`](tools/v30check/) | makes EmuBuddy log the instructions the card's V30 does not have, for programs that work in the emulator and crash on the card |
@@ -34,7 +34,8 @@ included) and serves everything the PC asks for through GS/OS:
   volume (`DISK` and `DISK2` in `GST.CONFIG`). Writes are flushed a second
   later, so nothing is lost if the IIgs is turned off.
 - **Floppy drives A: and B:** on image files (360K to 1.44M), swapped while
-  the PC runs; `FORMAT` makes 360K and 720K images.
+  the PC runs; `FORMAT` makes any of these sizes. 1.2M and 1.44M are for
+  image files only: the card's own drives are double density.
 - **Screen** on the IIgs's own Super Hi-Res, no Color Switch needed: every
   CGA mode, text in the CGA's 16 colours (a palette per text row),
   blinking, and the 16 composite colours of games written for composite
@@ -52,8 +53,11 @@ included) and serves everything the PC asks for through GS/OS:
   key = Alt + key; Open Apple or Option pressed and let go alone = Alt
   (Windows: the menu bar).
 - **Shared folders**: PRODRIVE on any GS/OS volume, including names that
-  are not valid in ProDOS.
+  are not valid in ProDOS. GS Transporter Tools chooses a folder to connect
+  at every start (Exchange menu).
 - **Network**: Ether + PCTPKT with an Uthernet II or a CoGS card.
+- **Sound**: an AdLib card (YM3812, ports 388-389) and the PC speaker,
+  played by the IIgs's Ensoniq. `ADLTEST` tries them.
 - **Printer** (to a file or the printer port) and **COM1** on an IIgs
   serial port.
 - **EMS**: up to 16 MB of expanded memory in the IIgs's RAM with
@@ -68,11 +72,29 @@ included) and serves everything the PC asks for through GS/OS:
   pick a line, Return changes it (or asks for a path), left/right
   arrows go to the About screen; help for each line on the right.
 
-Not yet: physical floppy drives, sound beyond the speaker's clicks, a
+Not yet: physical floppy drives, digitised sound (Sound Blaster), a
 window on the Finder's desktop, EGA/VGA (the card cannot trap memory
 writes, and there is no room for VGA's 64 KB at `A000`). The roadmap is in
 [`docs/GSOS_PORT.md`](docs/GSOS_PORT.md). Real hardware reports are
 welcome: see [Help wanted](#help-wanted-tests-on-a-real-pc-transporter).
+
+**New in 0.8**, tried in EmuBuddy only, **not yet on a real card**:
+
+- an AdLib card on the Ensoniq (`ADLTEST`);
+- floppy images of 1.2M and 1.44M with the right drive type: `FORMAT`, and
+  starting the PC from them; *1.2 and 1.44 MB Images* in the Tools;
+- a shared folder connected at start-up (`SHARE`, `PRODRIVE /S`, *Shared
+  Folder* in the Tools).
+
+Corrected in 0.8:
+
+- PRODRIVE 1.2 writes from FreeDOS ("disc full" before);
+- files copied to a 1.2M or 1.44M image put in while the PC runs could be
+  damaged, with no error;
+- with `VIDEO SWITCH`, disk writes were flushed only on quitting.
+
+[Version 0.7](gsos/disk/GS.TRANSPORTER-0.7-32MB.zip) is the last one tried on
+a real card.
 
 **Tested on a real card** (first run 5 December 2026, version 0.7 on 24
 December): a real PC Transporter (slot 6) in a IIgs with an AppleSqueezer v1 (2.8 MHz, 13 MB).
@@ -106,8 +128,9 @@ Known limits on the real card:
 ## GS Transporter Tools
 
 A GS/OS desktop application (`GST.TOOLS` in the `GST` folder) for
-the card. Version 0.1 makes and enlarges the PC's hard disks (below); the
-diagnostics, the RAM test, launchers and settings follow. Its text is in
+the card: it makes and enlarges the PC's hard disks (below), changes the
+settings, chooses the shared folder and the 1.2/1.44 MB floppy images, shows what is in the IIgs and tests the
+card's RAM. Its text is in
 the resource fork, so it can be translated (English and Italian). The
 volume also gets Finder icons (`ICONS/GST.ICONS`) for GS Transporter, the
 Tools, launchers, the PC hard disks and the 720K/360K floppy images. See
@@ -155,7 +178,7 @@ Mac or PC (new, enlarge, split).
 
 **GS Transporter**
 
-1. Download [`gsos/disk/GS.TRANSPORTER-0.7-32MB.zip`](gsos/disk/GS.TRANSPORTER-0.7-32MB.zip)
+1. Download [`gsos/disk/GS.TRANSPORTER-0.8-32MB.zip`](gsos/disk/GS.TRANSPORTER-0.8-32MB.zip)
    (GitHub: the file, then *Download raw file*) and write `GS.TRANSPORTER.32MB.po` to a 32 MB volume (CFFA3000, BOOTi, an SD or SCSI
    partition). It boots GS/OS 6.0.1 straight into GS Transporter.
    Everything is in the **`GST` folder**: `GS.TRANSPORTER` (also started
@@ -197,6 +220,7 @@ C: (step 2).
 | `PCTPKT.COM` | packet driver for the network (Ether), for mTCP |
 | `PCTMOUSE.COM` | mouse driver (INT 33h) |
 | `APLCLOCK.COM`, `PCTQUIT.COM`, `PCTANSI.COM`, `TEXT80.COM` | see [`dos/`](dos/) |
+| `ADLTEST.COM` | AdLib card and speaker test |
 | `EMSTEST.COM`, `EMS4TEST.COM` | EMS tests |
 | `COLTEST.COM` | coloured text and composite colours test |
 | `README.TXT` | the same in short |
@@ -208,7 +232,10 @@ C: (step 2).
 3. **Shared folders**: first add `LASTDRIVE=Z` to `C:\CONFIG.SYS` and
    restart (without it DOS stops at the last real drive and PRODRIVE
    fails). The volume has a folder for this, `/GS.TRANSPORTER/SHARED`:
-   `prodrive /GS.TRANSPORTER/SHARED E:` makes it drive E: (any GS/OS folder or
+   the FreeDOS disk connects it as drive E: at start-up, with
+   `prodrive /s` in `AUTOEXEC.BAT` (the `SHARE` line of `GST.CONFIG`, or
+   *Exchange, Shared Folder* in GS Transporter Tools). By hand:
+   `prodrive /GS.TRANSPORTER/SHARED E:` (any GS/OS folder or
    volume works the same way). Then `dir e:`. Files saved there from DOS
    are files of that GS/OS folder; text files are converted both ways
    (tested on a real card: a file saved with EDIT opens in Teach).
@@ -328,7 +355,7 @@ System Disk of System 6.0.1 (see [gsos/disk](gsos/disk/README.md)).
 |---|---|---|
 | PRODRIVE | tested | tested (a file saved with EDIT opens in Teach) |
 | ETHER + PCTPKT with Uthernet II | tested under AEPC (DHCP, ping, HTTP) and GS Transporter (DHCP, ping) | not yet |
-| GS Transporter | phases 1-6 tested | 0.7 tested: MS-DOS, FreeDOS, Windows 3.0, OpenGEM, Color Switch, EMS, drive D: (see [above](#gs-transporter)) |
+| GS Transporter | 0.8 tested | 0.8 not yet; 0.7 tested: MS-DOS, FreeDOS, Windows 3.0, OpenGEM, Color Switch, EMS, drive D: (see [above](#gs-transporter)) |
 | PCTPKT with CoGS | version 1.2 follows the CoGS SDK 1.0; tested on a simulated card (`net/test/cogs_sim.py`) | tested on Wi-Fi: DHCP and ping, also with the disks on the same CoGS |
 | PCTMOUSE | tested with OpenGEM, PC/GEOS and Windows 3.0 | tested with OpenGEM and PC/GEOS |
 | PCTANSI, APLCLOCK, PCTQUIT, TEXT80 | tested | the coloured prompt shows; the others not reported yet |

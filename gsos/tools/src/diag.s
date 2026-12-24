@@ -1,4 +1,4 @@
-* GS Transporter Tools - Card > Diagnostics...: what GS Transporter will
+* GS Transporter Tools - Card > Card Info...: what GS Transporter will
 * find. The card and its slot, the network card of GST.CONFIG, AEPCBIOS,
 * the disks, the IIgs memory and system, and what each slot holds.
 * The window is rWindParam1 2 (res/gst.prez): its labels are controls, the

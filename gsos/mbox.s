@@ -79,6 +79,7 @@ mbtab    dw $C0,mbcreate
          dw $CC,mbclose
          dw $AE,mbquit
          dw $A0,mbhello         ; PCT.GS's own commands (AEPC: error $F2)
+         dw $A1,mbshare
          dw $CE,mbmark
          dw $D0,mbseteof
          dw $C2,mbrename
@@ -335,6 +336,7 @@ mbquit   lda #1
          rts
 
 * ---- PCT.GS's own commands: a PC program finds them with $A0 ----
+* A1 SHARE      -> 1: the SHARE line of GST.CONFIG (C string, may be empty)
 * A0 HELLO      -> 1: version, 2: what is there (bit 0 SET_MARK, 1 SET_EOF,
 *                  2 RENAME, 3 CREATE of folders with type $0F)
 * CE SET_MARK   position (3, high first): the open file's mark
@@ -346,6 +348,31 @@ mbhello  lda #$0F04
          sta mb_off
          lda #2
          sta mb_len
+         jmp mbwrite
+
+mbshare  ldx #0
+         lda shr_s              ; "OFF path X:": kept, not connected
+         cmp #'OF'
+         bne :on
+         lda shr_s+2
+         cmp #'F '
+         bne :on
+         lda #0
+         sta mbuf+1
+         inc
+         sta mb_len
+         sta mb_off
+         jmp mbwrite
+:on      sep #$20
+:c       lda shr_s,x
+         sta mbuf+1,x
+         inx
+         cmp #0
+         bne :c
+         rep #$20
+         stx mb_len
+         lda #1
+         sta mb_off
          jmp mbwrite
 
 * the 3 bytes at mbuf+1 (high first) -> mk_pos

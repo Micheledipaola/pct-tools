@@ -4,11 +4,40 @@
 * Only the settings that were changed are rewritten: every other line of
 * GST.CONFIG, comments too, stays as it was.
 
-NK       = 11                   ; settings
+NK       = 13                   ; settings
 SL       = 102                  ; a setting's text: length byte + 101
 A_CFGERR = 14
+A_NOTHD  = 17
+A_NOFILE = 18
 
-settings jsr cfgload            ; GST.CONFIG into cfbuf (cflen 0: none yet)
+* The same code serves three windows: Settings (all but the last keyword,
+* template 1), Exchange > Shared Folder... (the last one, template 3) and
+* Exchange > 1.2 and 1.44 MB Images... (FLOPPYA and FLOPPYB, template 4).
+sharewin lda #3
+         ldx #NK*2-2
+         ldy #NK*2
+         bra setwin
+hdwin    lda #4
+         ldx #4
+         ldy #8
+         bra setwin
+settings lda #1
+         ldx #0
+         ldy #NK*2-2
+setwin   sta swtpl
+         stx kmin
+         sty kmax
+         ldx #NK*2-2            ; nothing read yet: every text empty, so that
+:z       ldy soff,x             ; Save sees changes only in this window's
+         sep #$20
+         lda #0
+         sta sbase,y
+         sta snew,y
+         rep #$20
+         dex
+         dex
+         bpl :z
+         jsr cfgload            ; GST.CONFIG into cfbuf (cflen 0: none yet)
          pha
          pha
          pea 0                  ; the title: from the template
@@ -21,8 +50,9 @@ settings jsr cfgload            ; GST.CONFIG into cfbuf (cflen 0: none yet)
          pea 0                  ; the standard frame
          pea 0
          pea 2                  ; the template is a resource:
-         pea 0                  ; rWindParam1 1
-         pea 1
+         pea 0                  ; rWindParam1 1, 3 or 4
+         lda swtpl
+         pha
          pea $800E
          TOOL $610E             ; NewWindow2
          pla
@@ -39,6 +69,14 @@ settings jsr cfgload            ; GST.CONFIG into cfbuf (cflen 0: none yet)
          jsr setfill            ; GST.CONFIG into the controls
          lda #sbase             ; and back as text: what Save compares with
          jsr setread
+         lda swtpl              ; the floppies: typing goes into A:, not
+         cmp #4                 ; over the disk that is in B:
+         bne :loop
+         pha
+         pha
+         TOOL $2710             ; MakeNextCtlTarget
+         pla
+         pla
 :loop    pha
          pha
          lda pbank
@@ -60,14 +98,16 @@ settings jsr cfgload            ; GST.CONFIG into cfbuf (cflen 0: none yet)
          beq :save
          cmp #2
          beq :close
-         cmp #20                ; the ... buttons, 20-23
+         cmp #20                ; the ... buttons, 20-24
          bcc :loop
-         cmp #24
+         cmp #25
          bcs :loop
          jsr setpick
          bra :loop
 :save    lda #snew
          jsr setread
+         jsr hdcheck
+         bcs :loop
          jsr setsave
          bcs :loop              ; not saved: the window stays
 :close   lda swin+2
@@ -77,6 +117,80 @@ settings jsr cfgload            ; GST.CONFIG into cfbuf (cflen 0: none yet)
          TOOL $0B0E             ; CloseWindow
          rts
 
+* hdcheck: in the 1.2 and 1.44 MB window (template 4), is each image that
+* was changed there, and of one of these sizes? C set: no, after an alert
+hdcheck  lda swtpl
+         cmp #4
+         beq :go
+         clc
+         rts
+:go      ldx kmin
+:k       stx sk
+         lda soff,x
+         clc
+         adc #sbase
+         tax
+         ldy sk
+         lda soff,y
+         clc
+         adc #snew
+         sta sdst
+         tay
+         jsr peq
+         bcc :n                 ; as it was (a 720K image too)
+         ldx sdst
+         lda: 0,x
+         and #$00FF
+         beq :n                 ; no disk
+         sta gfpath
+         sta cnt
+         ldy #0
+:c       lda: 1,x
+         sep #$20
+         sta gfpath+2,y
+         sta sub0,y             ; (a C string for the alert)
+         lda #0
+         sta sub0+1,y
+         rep #$20
+         inx
+         iny
+         cpy cnt
+         bcc :c
+         lda #gfpath
+         jsr dexist
+         ldx #A_NOFILE
+         bcs :bad
+         ldx #A_NOTHD
+         lda gfinfo+36          ; the length: $12C000 or $168000
+         cmp #$C000
+         bne :b
+         lda gfinfo+38
+         cmp #$0012
+         beq :n
+         bra :bad
+:b       cmp #$8000
+         bne :bad
+         lda gfinfo+38
+         cmp #$0016
+         bne :bad
+:n       ldx sk
+         inx
+         inx
+         cpx kmax
+         bcs *+5
+         jmp :k
+         clc
+         rts
+:bad     lda #sub0
+         sta subs
+         lda pbank
+         sta subs+2
+         inc nsubs
+         txa
+         jsr alerts
+         sec
+         rts
+
 * the window's content: its controls, the big icon, the line between
 setdraw  phb
          phk
@@ -84,7 +198,7 @@ setdraw  phb
          jsr frame
          plb
          rtl
-* the frame of Settings and Diagnostics: controls, big icon, a line
+* the frame of Settings and Card Info: controls, big icon, a line
 frame    pha
          pha
          TOOL $1C04             ; GetPort
@@ -104,14 +218,39 @@ frame    pha
          TOOL $3C04             ; LineTo
          rts
 
-* a ... button (20-23): a file for the box beside it (10-13)
-setpick  sec
+* a ... button (20-23): a file for the box beside it (10-13); 24: a folder
+* for box 15, chosen by opening it and "saving" there: the last name goes
+setpick  cmp #24
+         bne :file
+         lda #15
+         sta sedit
+         lda #$1006             ; "Open the folder to share, then Save"
+         ldx #shname
+         jsr putfile
+         bcc *+3
+         rts
+         ldx pathbuf+2
+         sep #$20
+:b       dex
+         bmi :bd
+         lda pathbuf+4,x
+         cmp #':'
+         beq :bd
+         cmp #'/'
+         bne :b
+:bd      rep #$20
+         txa
+         bpl :b1
+         lda #0
+:b1      sta pathbuf+2
+         bra :have
+:file    sec
          sbc #10
          sta sedit
          lda #$1004             ; "Choose the disk image:"
          jsr getfile
          bcs :r
-         lda pathbuf+2          ; the path as GST.CONFIG has it: / and
+:have    lda pathbuf+2          ; the path as GST.CONFIG has it: / and
          cmp #101               ; upper case, 100 characters at most
          bcc :n
          lda #100
@@ -221,7 +360,7 @@ radio    sta rsel
          rts
 
 * ---- GST.CONFIG -> the controls ----
-setfill  ldy #0
+setfill  ldy kmin
 :k       sty sk
          jsr kwfind             ; setting sk/2 (or its default) in vbuf
          ldx sk
@@ -229,10 +368,10 @@ setfill  ldy #0
          ldy sk
          iny
          iny
-         cpy #NK*2
+         cpy kmax
          bcc :k
          rts
-sfill    dw fpath,fpath,fpath,fpath,fems,feth,fspk,fcomp,fprn,fcom,fvid
+sfill    dw fpath,fpath,fpath,fpath,fems,feth,fspk,fcomp,fprn,fcom,fvid,fadl,fshare
 
 fpath    lda sk                 ; DISK, DISK2, FLOPPYA, FLOPPYB: boxes 10-13
          lsr
@@ -281,12 +420,84 @@ feth     lda vbuf               ; ETHER: pop-up 31, $311 off, $312-$318
          adc #$311
          ldx #31
          jmp setval
-fspk     ldx #w_off             ; SPEAKER: check box 40
+fspk     ldy #40                ; SPEAKER: check box 40
+         bra fonoff
+fadl     ldy #39                ; ADLIB: check box 39
+fonoff   phy
+         ldx #w_off
          jsr vtok
          lda #0
          bcc :s
          inc a
-:s       ldx #40
+:s       plx
+         jmp setval
+* SHARE: "path X:": box 15, pop-up 33 ($331 = E: ... $336 = J:); "OFF path
+* X:" keeps the folder but does not connect it: check box 34
+fshare   lda #$331
+         sta shl
+         lda #1
+         sta shon
+         ldx #w_off
+         jsr vtok
+         bcs :on
+         stz shon
+         lda vbuf               ; without "OFF "
+         and #$00FF
+         sec
+         sbc #4
+         bcs :o1
+         lda #0
+:o1      sep #$20
+         sta vbuf
+         ldx #0
+:o2      lda vbuf+5,x
+         sta vbuf+1,x
+         inx
+         cpx #SL-6
+         bcc :o2
+         rep #$20
+:on      ldx #34
+         lda shon
+         jsr setval
+         lda vbuf
+         and #$00FF
+         cmp #4
+         bcc :n
+         tax                    ; does it end in " X:"?
+         lda vbuf,x
+         and #$00FF
+         cmp #':'
+         bne :n
+         lda vbuf-2,x
+         and #$00FF
+         cmp #' '
+         bne :n
+         lda vbuf-1,x
+         and #$00FF
+         jsr upc
+         sec
+         sbc #'E'
+         cmp #6
+         bcs :c
+         adc #$331
+         sta shl
+:c       dex                    ; the path without it
+         dex
+:t       dex
+         beq :n1
+         lda vbuf,x
+         and #$00FF
+         cmp #' '
+         beq :t
+:n1      sep #$20
+         txa
+         sta vbuf
+         rep #$20
+:n       ldx #15
+         lda #vbuf
+         jsr setlet
+         lda shl
+         ldx #33
          jmp setval
 fcomp    ldx #w_off             ; COMPOSITE: 41 off, 42 auto, 43 on
          jsr vtok
@@ -342,7 +553,7 @@ fvid     ldx #w_switch          ; VIDEO: pop-up 32, $321 SHR, $322 the
 
 * ---- the controls -> text, at A (sbase or snew) ----
 setread  sta sdst0
-         ldy #0
+         ldy kmin
 :k       sty sk
          lda sdst0
          clc
@@ -353,10 +564,10 @@ setread  sta sdst0
          ldy sk
          iny
          iny
-         cpy #NK*2
+         cpy kmax
          bcc :k
          rts
-sread    dw rpath,rpath,rpath,rpath,rems,reth,rspk,rcomp,rprn,rcom,rvid
+sread    dw rpath,rpath,rpath,rpath,rems,reth,rspk,rcomp,rprn,rcom,rvid,radl,rshare
 
 rpath    lda sk
          lsr
@@ -394,28 +605,103 @@ reth     ldx #31
          bra rput
 :off     lda #p_off
          bra rput
-rspk     ldx #40
+rshare   ldx #15                ; none: an empty line, that is no line
+         lda sdst
+         jsr getlet
+         ldx sdst
+         lda: 0,x
+         and #$00FF
+         bne *+5
+         jmp :r
+         cmp #93
+         bcc :l
+         lda #93
+:l       pha
+         ldx #33
          jsr getval
+         sec
+         sbc #$331
+         clc
+         adc #'E'
+         sta shl
+         pla
+         tay
+         clc
+         adc sdst
+         tax
+         sep #$20
+         lda #' '
+         sta: 1,x
+         lda shl
+         sta: 2,x
+         lda #':'
+         sta: 3,x
+         rep #$20
+         tya
+         clc
+         adc #3
+         ldx sdst
+         sep #$20
+         sta: 0,x
+         rep #$20
+         ldx #34
+         jsr getval
+         tay
+         bne :r
+         lda sdst               ; not connected: "OFF " in front
+         tax
+         lda: 0,x
+         and #$00FF
+         sta cnt
+         clc
+         adc sdst
+         tax
+         sep #$20
+:mv      lda: 0,x               ; from the last character down
+         sta: 4,x
+         dex
+         dec cnt
+         bne :mv
+         lda: 0,x
+         clc
+         adc #4
+         sta: 0,x
+         lda #'O'
+         sta: 1,x
+         lda #'F'
+         sta: 2,x
+         sta: 3,x
+         lda #' '
+         sta: 4,x
+         rep #$20
+:r       rts
+radl     ldx #39
+         bra ronoff
+rspk     ldx #40
+ronoff   jsr getval
          tax
          lda #p_on
          cpx #0
-         bne rput
+         beq *+5
+         jmp rput
          lda #p_off
-         bra rput
+         brl rput
 rcomp    ldx #41
          jsr getval
          tax
          lda #p_off
          cpx #0
-         bne rput
+         beq *+5
+         jmp rput
          ldx #43
          jsr getval
          tax
          lda #p_on
          cpx #0
-         bne rput
+         beq *+5
+         jmp rput
          lda #p_auto
-         bra rput
+         brl rput
 rputb    tax                    ; (rput, within reach)
          ldy sdst
          jmp pcopy
@@ -955,6 +1241,13 @@ peq      lda: 0,x
 
 * ---- data ----
 swin     adrl 0
+swtpl    dw 0
+kmin     dw 0
+kmax     dw 0
+shon     dw 0
+shl      dw 0
+shname   dw 11
+         asc 'This.folder'
 hit      dw 0
 sedit    dw 0
 stp      dw 0
@@ -994,9 +1287,11 @@ kwtab    asc 'DISK',00,00,00,00,00,00
          asc 'PRINTER',00,00,00
          asc 'COM1',00,00,00,00,00,00
          asc 'VIDEO',00,00,00,00,00
+         asc 'ADLIB',00,00,00,00,00
+         asc 'SHARE',00,00,00,00,00
 * without a line in GST.CONFIG (as GS.TRANSPORTER starts)
-dflt     dw p_none,p_none,p_none,p_none,p_off,p_off,p_on,p_auto,lptdef,p_off,p_shr
-soff     dw 0,SL,SL*2,SL*3,SL*4,SL*5,SL*6,SL*7,SL*8,SL*9,SL*10
+dflt     dw p_none,p_none,p_none,p_none,p_off,p_off,p_on,p_auto,lptdef,p_off,p_shr,p_on,p_none
+soff     dw 0,SL,SL*2,SL*3,SL*4,SL*5,SL*6,SL*7,SL*8,SL*9,SL*10,SL*11,SL*12
 emskb    dw 512,1024,2048,4096,8192,12288
 emsp     dw p_off,p_auto,p_512,p_1024,p_2048,p_4096,p_8192,p_12288
 w_off    asc 'OFF',00

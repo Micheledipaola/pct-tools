@@ -237,6 +237,7 @@ mainloop         STEP $80
          bcs :feed
          stz k_panel
          STEP $8D
+         jsr adquiet
          jsr panel
          stz gs_busy            ; (carry stays)
          bcs :quit
@@ -251,9 +252,11 @@ mainloop         STEP $80
          STEP $90
          jsr picdeliver
          plp
+         jsr adsvc
          jsr dpass
          brl mainloop
-:quit    lda #0                 ; the Color Switch back to the IIgs
+:quit    jsr docexit
+         lda #0                 ; the Color Switch back to the IIgs
          jsr cvput
          jsr mbshut
          ldx #0
@@ -602,6 +605,7 @@ loadbios pha                    ; NewHandle(BIOSMAX, userID, locked+fixed)
          lda readtx
          sta biosln
          beq :bad
+         jsr biosflop           ; its floppy types: 1.2M and 1.44M too
          php
          sei                    ; no interrupt may take $C800 meanwhile
          jsr claim              ; GS/OS's disk I/O took $C800 meanwhile
@@ -701,7 +705,9 @@ ethtab   dw $0300               ; Ether: 300-30F, 316 (only with a slot)
          dfb $FF
          dw $0316               ; (and 317)
          dfb $FF
-routetab dw $02A8               ; EMS: 2A8 stops the V30, 2A9-2AF RAM only
+routetab dw $0388               ; AdLib: 388 in the RAM, 389 written
+         dfb $20
+         dw $02A8               ; EMS: 2A8 stops the V30, 2A9-2AF RAM only
          dfb $0F
          dw $03F2               ; floppy: DOR, MSR/data, DIR/CCR
          dfb $FF
@@ -881,9 +887,12 @@ portwr   lda acc_port+1
          cmp #$C0
          bcc :lpt
 :nlw
+         cmp #$89
+         beq :adl
          cmp #$18
          bcs :cga
          jmp ethwr
+:adl     jmp adwr
 :lpt     jmp lptwr
 :cga     jmp cgawr
 :p2      cmp #$02
@@ -954,7 +963,7 @@ portwr   lda acc_port+1
          tax
          lda acc_val
          stal PCXPIT,x
-         rts
+         jmp p2wr               ; channel 2: the speaker's tone
 :spk     jmp speaker
 :dmach   jsr dmaidx
          lda acc_val
@@ -1322,6 +1331,10 @@ speaker  lda acc_val
          and #$02
          beq :r
          lda spk_off
+         bne :r
+         lda acc_val            ; the timer's tone (spktone): no click
+         ora spk_chg
+         and #$01
          bne :r
          ldal $00C030
 :r       rts
@@ -1875,6 +1888,7 @@ kq       ds 64
  put serial.s
  put fdc.s
  put ems.s
+ put adlib.s
 
 
 * ---------------- the PC's screen on Super Hi-Res ----------------
@@ -1899,7 +1913,13 @@ screenupd lda vid_shr           ; the picture on the Color Switch: the
          lda shr_on
          beq :sr
          jsr vidoff
-:sr      rts
+:sr      pha                    ; (the time goes on all the same)
+         pha
+         TOOL $2503
+         pla
+         sta tnow
+         pla
+         rts
 :shr     pha
          pha
          TOOL $2503             ; GetTick
@@ -2266,6 +2286,8 @@ idlepoll php
          phy
          jsr service
          jsr cgaretrace
+         rep #$30
+         jsr adsvc
          sei
          jsr kbdfeed
          jsr mousepoll
@@ -2410,6 +2432,7 @@ crow     dw 0
  put gfxscan.s
  put hw.s
  put ctabs.s
+ put opltab.s
 
 * ---------------- hard disk ----------------
 
@@ -3373,7 +3396,7 @@ readtx   adrl 0
 closep   dw 1
 closeref dw 0
 
-m_title asc 'GS Transporter 0.7 - the PC Transporter under GS/OS'
+m_title asc 'GS Transporter 0.8 - the PC Transporter under GS/OS'
  dfb 13
  asc '(C) 2026 Michele Di Paola - MIT License'
  dfb $00

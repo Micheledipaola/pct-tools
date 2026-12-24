@@ -1282,7 +1282,10 @@ f_write:
 	push	cs
 	pop	es
 	jmp	f_denied
-.ok1:	mov	al, [es:di+0Bh]
+.ok1:	cmp	word [r_cx], 0		; 0 bytes: the size is set
+	jne	.some
+	jmp	.zero
+.some:	mov	al, [es:di+0Bh]
 	mov	cx, [es:di+15h]
 	mov	dx, [es:di+17h]
 	; under PCT.GS a binary file is written anywhere; else at its end only
@@ -1291,18 +1294,16 @@ f_write:
 	call	fptr
 	cmp	byte [bx+5], 0
 	je	.anywhere
-.endonly:
-	cmp	cx, [es:di+11h]
+.endonly:				; (the size here is the file's own: the
+	mov	al, [es:di+0Bh]		; one in the SFT may be only asked for,
+	call	fptr			; see .zero)
+	cmp	cx, [bx+1]
 	jne	fw_no
-	cmp	dx, [es:di+13h]
+	cmp	dx, [bx+3]
 	jne	fw_no
 .anywhere:
 	push	cs
 	pop	es
-	cmp	word [r_cx], 0
-	jne	.nz
-	jmp	.zero
-.nz:
 	mov	byte [sk_write], 1
 	call	seek_to
 	jc	fw_err
@@ -1332,7 +1333,16 @@ f_write:
 	mov	cx, [es:di+15h]
 	mov	dx, [es:di+17h]
 	and	word [es:di+5], 0FFBFh	; written
-	cmp	dx, [es:di+13h]		; past the end: the size grows
+	mov	al, [es:di+0Bh]		; past the end: the size grows
+	call	fptr
+	cmp	dx, [bx+3]
+	jb	.own
+	ja	.own1
+	cmp	cx, [bx+1]
+	jbe	.own
+.own1:	mov	[bx+1], cx
+	mov	[bx+3], dx
+.own:	cmp	dx, [es:di+13h]
 	jb	.nogrow
 	ja	.grow
 	cmp	cx, [es:di+11h]
@@ -1350,8 +1360,10 @@ f_write:
 	pop	es
 	ret
 	; 0 bytes: the file ends here (PCT.GS, binary files)
-.zero:	cmp	byte [pctgs], 0
-	je	.zr
+.zero:	push	cs
+	pop	es
+	cmp	byte [pctgs], 0
+	je	.ask
 	mov	es, [r_es]
 	mov	di, [r_di]
 	mov	al, [es:di+0Bh]
@@ -1361,10 +1373,16 @@ f_write:
 	pop	es
 	call	fptr
 	cmp	byte [bx+5], 0
-	jne	.zr
+	jne	.ask
 	mov	[.zi], al
 	mov	byte [sk_write], 0
+	push	cx
+	push	dx
+	xor	cx, cx			; (the file open, at its start: a mark
+	xor	dx, dx			; past the end is refused)
 	call	seek_to
+	pop	dx
+	pop	cx
 	jc	.ze
 	mov	byte [blk], 0D0h
 	mov	[blk+1], dl
@@ -1384,7 +1402,32 @@ f_write:
 	push	cs
 	pop	es
 .zr:	ret
+	; text files, and AEPC: a size cannot be set. One asked for in advance
+	; (FreeDOS's COPY does, then goes back and writes) is only remembered in
+	; the SFT; the file grows as it is written
+.ask:	mov	es, [r_es]
+	mov	di, [r_di]
+	mov	cx, [es:di+15h]
+	mov	dx, [es:di+17h]
+	mov	al, [es:di+0Bh]		; shorter than it is: refused
+	call	fptr
+	cmp	dx, [bx+3]
+	jb	.no
+	ja	.a1
+	cmp	cx, [bx+1]
+	jb	.no
+.a1:	cmp	dx, [es:di+13h]
+	jb	.az
+	ja	.as
+	cmp	cx, [es:di+11h]
+	jbe	.az
+.as:	mov	[es:di+11h], cx
+	mov	[es:di+13h], dx
+.az:	push	cs
+	pop	es
+	ret
 .ze:	jmp	fw_err
+.no:	jmp	fw_no
 .zi	db	0
 
 ; Write [r_cx] DOS text bytes from ES:SI to the open ProDOS text file:
@@ -2010,6 +2053,8 @@ install:
 	mov	ax, 4C00h
 	int	21h
 .swq:	and	ah, 0DFh
+	cmp	ah, 'S'
+	je	.share
 	cmp	ah, 'Q'
 	jne	.sw
 	mov	al, [si+1]		; "/Q" alone, not a volume "/QUEUE"
@@ -2021,6 +2066,38 @@ install:
 	mov	byte [si-1], ' '	; so the path parser skips it
 	mov	byte [si], ' '
 	jmp	short .sw
+	; /S: the folder of the SHARE line of GST.CONFIG (GS Transporter's
+	; command A1). None there: nothing to do, no message
+.share:	mov	al, [si+1]		; "/S" alone, not a volume "/SHARED"
+	cmp	al, ' '
+	je	.sh1
+	cmp	al, 0Dh
+	jne	.sw
+.sh1:	mov	si, blk
+	mov	di, blk_lin
+	call	setlin
+	mov	byte [blk], 0A1h
+	mov	byte [blk+1], 0
+	call	aecall
+	mov	dx, e_nogs
+	or	al, al
+	jnz	.shdie
+	cmp	byte [blk+1], 0
+	jne	.sh2
+	mov	ax, 4C00h
+	int	21h
+.shdie:	jmp	die
+.sh2:	mov	byte [.quiet], 1
+	mov	byte [.spaces], 1
+	mov	si, blk+1		; as if it had been typed
+	mov	di, 81h
+.sh3:	lodsb
+	or	al, al
+	jz	.sh4
+	stosb
+	jmp	short .sh3
+.sh4:	mov	al, 0Dh
+	stosb
 .swend:
 	; arguments: /PATH [X:]
 	mov	si, 81h
@@ -2051,11 +2128,15 @@ install:
 	sub	al, 20h
 .pu:	stosb
 	lodsb
-	cmp	al, ' '
-	je	.pend
 	cmp	al, 0Dh
 	je	.pend
-	cmp	di, root + PATHLEN - 20
+	cmp	al, ' '
+	jne	.pl
+	cmp	byte [.spaces], 0	; (in the SHARE line a name may have
+	je	.pend			; spaces: only " X:" at the end counts)
+	cmp	word [si+1], 0D3Ah
+	je	.pend
+.pl:	cmp	di, root + PATHLEN - 20
 	jb	.p
 	mov	dx, e_long
 	jmp	die
@@ -2210,6 +2291,7 @@ install:
 	mov	ax, 3100h
 	int	21h
 .fixed	db	0
+.spaces	db	0
 .quiet	db	0
 .last	db	0
 .cds	dd	0
@@ -2235,7 +2317,7 @@ die:
 	mov	ax, 4C01h
 	int	21h
 
-banner	db	'PRODRIVE 1.1 - a ProDOS directory as a DOS drive, for the PC Transporter', 13, 10
+banner	db	'PRODRIVE 1.2 - a ProDOS directory as a DOS drive, for the PC Transporter', 13, 10
 	db	'(C) 2026 Michele Di Paola - MIT License - github.com/Micheledipaola/pct-tools', 13, 10, '$'
 about	db	13, 10
 	db	'PRODRIVE gives MS-DOS a drive letter for a ProDOS directory on the Apple', 13, 10
@@ -2243,6 +2325,7 @@ about	db	13, 10
 	db	'asks the PC Transporter',39,'s own driver (AEPC.SYSTEM) for the files, so it', 13, 10
 	db	'stays resident in about 9 KB and needs MS-DOS 4 or later.', 13, 10, 13, 10, '$'
 usage	db	'Usage: PRODRIVE /VOLUME/DIR [X:] [/Q]', 13, 10
+	db	'       PRODRIVE /S   the folder in GS Transporter',39,'s settings (SHARE)', 13, 10
 	db	'  /VOLUME/DIR  the ProDOS directory to show as a DOS drive', 13, 10
 	db	'  X:           its drive letter (default: the first free one from E:)', 13, 10
 	db	'  /Q           do not show the notes below when installing', 13, 10, 13, 10, '$'
@@ -2261,6 +2344,7 @@ notes_gs db	'Under GS Transporter: REN, MD, writing anywhere in a file, going ba
 	db	' - Long ProDOS names show as 8.3: APPLEWORKS.SYSTEM is APPLEWOR.SYS.', 13, 10
 	db	' - TXT files are converted (CR <-> CR LF); DIR shows their ProDOS size.', 13, 10
 	db	'PRODRIVE /Q hides these notes, PRODRIVE /? shows them with the help.', 13, 10, '$'
+e_nogs	db	'PRODRIVE /S needs GS Transporter 0.8 or later.', 13, 10, '$'
 e_dos	db	'Needs MS-DOS 4 or later.', 13, 10, '$'
 e_long	db	'Path too long.', 13, 10, '$'
 e_dir	db	'Cannot read that ProDOS directory (is the PC Transporter driver running?).', 13, 10, '$'

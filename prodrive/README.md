@@ -5,6 +5,11 @@ Applied Engineering PC Transporter. It maps a drive letter to a ProDOS
 directory:
 
     PRODRIVE /VOLUME/DIR [X:] [/Q]
+    PRODRIVE /S
+
+`/S` (version 1.2, under GS Transporter) connects the folder of the `SHARE`
+line of `GST.CONFIG`, for `AUTOEXEC.BAT`: GS Transporter Tools sets it
+(Exchange menu, *Shared Folder...*). Without a folder there it does nothing.
 
 DOS must allow the drive letter: put `LASTDRIVE=Z` in `CONFIG.SYS`
 (without it DOS stops at the last real drive, and PRODRIVE cannot take
@@ -23,6 +28,9 @@ EmuBuddy.
 
 What works: `DIR`, `CD`, `TYPE`, `COPY` in both directions, `DEL` (with
 wildcards), `RD`, and opening, reading and writing files from programs.
+
+Since version 1.2 it also writes from FreeDOS, whose `COPY` asks for the
+file's size before writing (before, it said "disc full").
 
 **Under GS Transporter** (the GS/OS host in `gsos/`) PRODRIVE finds four more
 commands when it starts (it asks with `$A0`; AEPC answers "unknown") and

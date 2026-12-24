@@ -316,21 +316,11 @@ fdcsvc   lda fd_phase
          beq :inr
          bcc *+5
          jmp :nf
-:inr     lda fg_spt             ; up to the end of the track (EOT, if
-         sec                    ; it is ahead, else the DMA count ends it,
-         sbc fd_r               ; as on the real 765)
-         inc
-         sta fd_cnt
-         lda fd_cmd+6
-         and #$00FF
-         cmp fd_r
-         bcc :mt
-         sec
-         sbc fd_r
-         inc
-         cmp fd_cnt
-         bcs :mt
-         sta fd_cnt
+:inr     lda fg_spt             ; up to the end of the image's track. Not
+         sec                    ; to the command's EOT: after a change to a
+         sbc fd_r               ; bigger disk DOS still says 9 sectors, and
+         inc                    ; the rest would be lost with no error; the
+         sta fd_cnt             ; DMA count ends the transfer
 :mt      lda fd_cmd             ; and on head 1 with MT
          and #$0080
          beq :dma
@@ -732,8 +722,8 @@ fdinit   ldx #0
          jmp fdtable
 
 * The BIOS's floppy table (F000:FFA7-FFAE, card $0AFFA7): each drive's
-* size in sectors, low bytes then high bytes. INT 13h function 08h makes a
-* drive of more than 720 sectors a 720K drive (type 3), else 360K, and
+* size in sectors, low bytes then high bytes. INT 13h function 08h (see
+* biosflop) gives the drive's type from it: 360K, 720K, 1.2M or 1.44M, and
 * DOS formats to that. A drive without an image counts as 720K. DOS reads
 * it when it starts, so a new format needs a restart of the PC.
 fdtable  ldx #0
@@ -776,6 +766,59 @@ fdtable  ldx #0
          rep #$30
          plp
          rts
+
+* biosflop: AEPCBIOS's answer to INT 13h function 08h (drive parameters) for
+* the floppies knows 360K and 720K only: a 1.44M image comes out as a 720K
+* drive with 18 sectors, a 1.2M one with a wrong geometry. Before AEPCBIOS
+* goes to the card, the routine at F000:EEA6 is replaced in memory by fl08,
+* which gives types 4 (1.44M), 2 (1.2M), 3 (720K) or 1 (360K) by the sectors
+* in the table above. The file is not changed; another version of it (told by
+* a sum of the routine's words) is left as it is. [4] = the BIOS, biosln.
+FL08     = $115A                ; bytes from there to the end of the BIOS
+FL08SUM  = $A1C9
+biosflop lda biosln
+         sec
+         sbc #FL08
+         bcc :r
+         tay
+         sta fd_tmp16
+         ldx #32
+         stz fd_lba
+:s       lda [4],y
+         clc
+         adc fd_lba
+         sta fd_lba
+         iny
+         iny
+         dex
+         bne :s
+         cmp #FL08SUM
+         bne :r
+         ldy fd_tmp16
+         sep #$20
+:c       lda fl08,x
+         sta [4],y
+         iny
+         inx
+         cpx #fl08e-fl08
+         bcc :c
+         rep #$20
+:r       rts
+*                                 V30 code, at F000:EEA6; AL = drive, BX = 0
+fl08     hex 88C3               ; mov bl,al
+         hex 2E8A67AB           ; mov ah,[cs:bx-55h]   sectors, high
+         hex 2E8A47A7           ; mov al,[cs:bx-59h]   and low (FFAB, FFA7)
+         hex B304B9124F         ; mov bl,4 / mov cx,4F12h  80 tracks of 18
+         hex 3D400B7316         ; cmp ax,2880 / jae +
+         hex B302B10F           ; mov bl,2 / mov cl,15
+         hex 3D6009730D         ; cmp ax,2400 / jae +
+         hex B303B109           ; mov bl,3 / mov cl,9
+         hex 3DA0057304         ; cmp ax,1440 / jae +
+         hex B301B527           ; mov bl,1 / mov ch,39     40 tracks of 9
+         hex B601               ; + mov dh,1               2 heads
+         hex 0E07BFC7EF         ; push cs / pop es / mov di,EFC7h
+         hex E942FD             ; jmp EC1Ch                AE's way out
+fl08e
 
 * size / 256, cylinders, heads, sectors per track
 fdsizes  dw 640,40,1,8          ; 160K

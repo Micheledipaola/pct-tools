@@ -4,6 +4,7 @@ set -e
 cd "$(dirname "$0")"
 nasm -f bin -o prodrive/PRODRIVE.COM prodrive/PRODRIVE.ASM
 nasm -f bin -o mouse/PCTMOUSE.COM mouse/PCTMOUSE.ASM
+nasm -f bin -o gsos/test/ADLTEST.COM gsos/test/ADLTEST.ASM
 for f in PCTQUIT APLCLOCK PCTANSI TEXT80; do nasm -f bin -o dos/$f.COM dos/$f.ASM; done
 nasm -f bin -o net/PCTPKT.COM net/PCTPKT.ASM
 nasm -f bin -o net/NETTEST.COM net/NETTEST.ASM

@@ -24,6 +24,8 @@ I_DIAG   = $0104
 I_RAM    = $0105
 I_SETUP  = $0106
 I_ENL    = $0107
+I_SHARE  = $0108
+I_HDIMG  = $0109
 I_CLOSE  = 255
 * alerts (rAlertString IDs)
 A_ABOUT  = 1
@@ -119,7 +121,13 @@ domenu   lda tdata              ; the item
 :4       cmp #I_SETUP
          bne :5
          jmp settings
-:5       cmp #I_DIAG
+:5       cmp #I_SHARE
+         bne :5b
+         jmp sharewin
+:5b      cmp #I_HDIMG
+         bne :5c
+         jmp hdwin
+:5c      cmp #I_DIAG
          bne :6
          jmp diag
 :6       cmp #I_RAM

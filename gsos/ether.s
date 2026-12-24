@@ -202,7 +202,13 @@ cfparse  sep #$20
          jsr cfkw
          bcc *+5
          jmp :disk
+         stz cf_snd
          ldx #kw_spk2-kwtab
+         jsr cfkw
+         bcc *+5
+         jmp :spk
+         inc cf_snd
+         ldx #kw_adl-kwtab
          jsr cfkw
          bcc *+5
          jmp :spk
@@ -228,7 +234,33 @@ cfparse  sep #$20
          jsr cfkw
          bcc :sk1
          jmp :ems
-:sk1     ldx #kw_video-kwtab
+:sk1     ldx #kw_share-kwtab    ; SHARE path [X:]: for PRODRIVE /S
+         jsr cfkw
+         bcc :sk1w
+         jsr cfsp
+         ldx #0
+:sh      cpy cf_len
+         bcs :shd
+         lda [4],y
+         cmp #13
+         beq :shd
+         cmp #10
+         beq :shd
+         sta shr_s,x
+         inx
+         iny
+         cpx #110
+         bcc :sh
+:shd     cpx #0                 ; no trailing spaces
+         beq :she
+         lda shr_s-1,x
+         cmp #' '
+         bne :she
+         dex
+         bra :shd
+:she     stz shr_s,x
+         jmp :skip
+:sk1w    ldx #kw_video-kwtab
          jsr cfkw
          bcc :sk1v
          jsr cfsp               ; VIDEO SHR / SWITCH / AUTO
@@ -384,7 +416,7 @@ cfparse  sep #$20
          lda #1
          sta c1_on
          jmp :skip
-:spk     jsr cfsp               ; SPEAKER OFF
+:spk     jsr cfsp               ; SPEAKER OFF, ADLIB OFF
          cpy cf_len
          bcc *+5
          jmp :done
@@ -402,8 +434,11 @@ cfparse  sep #$20
          cmp #'F'
          beq *+5
          jmp :skip
-         lda #1
-         sta spk_off
+         lda cf_snd
+         bne :adl
+         inc spk_off
+         brl :skip
+:adl     inc adl_off
          brl :skip
 :eth     jsr cfsp
          cpy cf_len
@@ -544,6 +579,7 @@ kwtab    asc 'ETHER',00
 kw_disk  asc 'DISK',00
 kw_disk2 asc 'DISK2',00
 kw_spk2  asc 'SPEAKER',00
+kw_adl   asc 'ADLIB',00
 kw_prn   asc 'PRINTER',00
 kw_com   asc 'COM1',00
 kw_fa    asc 'FLOPPYA',00
@@ -557,6 +593,7 @@ kw_auto  asc 'AUTO',00
 kw_on    asc 'ON',00
 kw_low   asc 'LOW',00
 kw_video asc 'VIDEO',00
+kw_share asc 'SHARE',00
 kw_shr   asc 'SHR',00
 kw_switch asc 'SWITCH',00
 cf_len   dw 0
@@ -564,6 +601,8 @@ cf_num   dw 0
 cf_t     dw 0
 cf_c     dw 0
 cf_found dw 0
+cf_snd   dw 0
+shr_s    ds 112                 ; SHARE as written (none: empty)
 cfop     dw 3
 cfop_ref dw 0
          adrl cfname

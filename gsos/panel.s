@@ -321,9 +321,21 @@ pndo     stz pn_close
          lda #0
 :cp      sta comp_on
          rts
-:spk     lda spk_off
-         eor #1
-         sta spk_off
+:spk     lda spk_off            ; both -> the speaker -> the AdLib -> off
+         bne :sk1
+         lda adl_off
+         bne :sk2
+         inc adl_off
+         rts
+:sk2     stz adl_off
+         inc spk_off
+         rts
+:sk1     lda adl_off
+         bne :sk3
+         inc adl_off
+         rts
+:sk3     stz adl_off
+         stz spk_off
          rts
 :rst     sep #$30               ; Control-Alt-Delete to the PC
          mx %11
@@ -552,10 +564,17 @@ pnbuild  ldy #0                 ; blue bars, grey inside
          ldx #ems_s
 :v4      ldy #10*PNROWB+48
          jsr pnsval
-         ldx #m_pnon
+         ldx #m_snd3            ; the sound
          lda spk_off
+         beq :v5s
+         ldx #m_snd1
+         lda adl_off
          beq :v5
          ldx #m_pnoff
+         bra :v5
+:v5s     lda adl_off
+         beq :v5
+         ldx #m_snd2
 :v5      ldy #11*PNROWB+48
          jsr pnsval
          ldx #m_pnoff
@@ -1152,7 +1171,17 @@ cfgsave  ldx #0                 ; the text, in the 32 KB buffer after the
          bra :k4
 :k4d     lda #13
          jsr cfput
-:w       ldx #0                 ; PRINTER
+:w       lda adl_off            ; ADLIB OFF
+         beq :w1
+         ldx #kw_adl
+         jsr cfputs
+         lda #' '
+         jsr cfput
+         ldx #kw_off
+         jsr cfputs
+         lda #13
+         jsr cfput
+:w1      ldx #0                 ; PRINTER
 :k5      lda kw_prn,x
          and #$00FF
          beq :k5d
@@ -1263,6 +1292,18 @@ cfgsave  ldx #0                 ; the text, in the 32 KB buffer after the
 :kc      jsr cfputs
          lda #13
          jsr cfput
+         lda shr_s              ; SHARE
+         and #$00FF
+         beq :nsh
+         ldx #kw_share
+         jsr cfputs
+         lda #' '
+         jsr cfput
+         ldx #shr_s
+         jsr cfputs
+         lda #13
+         jsr cfput
+:nsh
          tya
          sec
          sbc #4000
@@ -1386,7 +1427,7 @@ cfw_req  adrl 0
 cfg_head asc '# GST.CONFIG - written by GS Transporter (Open Apple-Esc changes it)',0D,00
 kw_spk   asc 'SPEAKER ',00
 m_off    asc 'OFF',00
-m_pntitle asc 'GS Transporter 0.7 Setup',00
+m_pntitle asc 'GS Transporter 0.8 Setup',00
 PNTITLEC = 28
 m_pncopy asc '(C) 2026 Michele Di Paola - MIT License - github.com/Micheledipaola/pct-tools',00
 m_pntab1 asc ' Settings ',00
@@ -1413,7 +1454,10 @@ m_pl1    asc 'Hard disk D:',00
 m_pl2    asc 'Floppy A:',00
 m_pl3    asc 'Floppy B:',00
 m_pl4    asc 'EMS memory',00
-m_pl5    asc 'PC speaker',00
+m_pl5    asc 'Sound',00
+m_snd1   asc 'AdLib',00
+m_snd2   asc 'PC speaker',00
+m_snd3   asc 'AdLib + speaker',00
 m_pl6    asc 'Composite colours',00
 m_pl7    asc 'Printer (LPT1)',00
 m_pl8    asc 'Serial port (COM1)',00
@@ -1426,13 +1470,13 @@ m_ph0    asc 'The hard disk image the PC starts from (DISK). Return, then type i
          asc 'Changes at the next start.',00
 m_ph1    asc 'A second hard disk, D: (DISK2). Return, then its path (or path + path2); empty: no D:.',0D,0D
          asc 'Changes at the next start.',00
-m_ph2    asc 'The 360K or 720K image used as floppy A: (FLOPPYA). Return, then type its path.',0D,0D
-         asc 'Changes at once; for another size restart the PC.',00
-m_ph3    asc 'The 360K or 720K image used as floppy B: (FLOPPYB). Return, then type its path.',0D,0D
-         asc 'Changes at once; for another size restart the PC.',00
+m_ph2    asc 'The 360K, 720K, 1.2M or 1.44M image used as floppy A: (FLOPPYA). Return, then type its path.',0D,0D
+         asc 'Changes at once; to FORMAT another size restart the PC.',00
+m_ph3    asc 'The 360K, 720K, 1.2M or 1.44M image used as floppy B: (FLOPPYB). Return, then type its path.',0D,0D
+         asc 'Changes at once; to FORMAT another size restart the PC.',00
 m_ph4    asc 'Expanded memory in the IIgs RAM, for PCTEMS.SYS (EMS): off, auto or a size.',0D,0D
          asc 'Changes at the next start.',00
-m_ph5    asc 'The PC speaker, played by the IIgs: on or off.',0D,0D
+m_ph5    asc 'An AdLib card (ADLIB) and the PC speaker (SPEAKER), both on the IIgs',27,'s Ensoniq.',0D,0D
          asc 'Changes at once.',00
 m_ph6    asc 'CGA 640 x 200 graphics shown in colour, like on a composite monitor (COMPOSITE): off, auto (with colour burst) or on.',00
 m_ph7    asc 'LPT1 (PRINTER): off, into a file, or out of the IIgs printer port.',00
@@ -1460,7 +1504,7 @@ m_pk6    asc 'Q      Quit',00
 m_pk7    asc 'Esc    Back to the PC',00
 m_pnems  asc 'Save, then start GS Transporter again: the EMS size changes then.',00
 emssteps dw 0,$FFFF,512,1024,2048,4096,8192,12288
-m_pnfl   asc 'Floppy changed. Another size (360K/720K): restart the PC (R).',00
+m_pnfl   asc 'Floppy changed. To FORMAT another size, restart the PC (R).',00
 m_pnfile asc 'file ',00
 m_pnpp   asc 'printer port',00
 m_pnmp   asc 'modem port',00
@@ -1473,7 +1517,7 @@ m_pnslot asc 'slot ',00
 m_pnext  asc 'Save, then start GS Transporter again: disk and network change then.',00
 m_pnsaved asc 'Saved in GST.CONFIG. The disk and the network change at the next start.',00
 m_pnserr asc 'GST.CONFIG could not be written. GS/OS error $',00
-m_ab1    asc 'GS Transporter 0.7 - the PC Transporter under GS/OS',00
+m_ab1    asc 'GS Transporter 0.8 - the PC Transporter under GS/OS',00
 m_ab2    asc '(C) 2026 Michele Di Paola',00
 m_ab3    asc 'MIT License - github.com/Micheledipaola/pct-tools',00
 m_ab4    asc 'Runs MS-DOS on the Applied Engineering PC Transporter on an Apple',00

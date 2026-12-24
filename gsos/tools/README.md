@@ -12,9 +12,11 @@ one at a time.
 | File | Enlarge Disk… (a bigger copy of a PC hard disk, 24 or 32 MB; checks the room first) | done |
 | File | Close, Quit | done |
 | Edit | Undo, Cut, Copy, Paste, Clear (for desk accessories) | done |
-| Card | Diagnostics… (the card, the network card, AEPCBIOS, the disks, the IIgs, the slots) | done |
+| Card | Card Info… (the card, the network card, AEPCBIOS, the disks, the IIgs, the slots) | done |
 | Card | Test the Card's RAM… (a super hi-res picture of the card, its 24 chips coloured as they are tested) | done |
 | Card | Settings… (GST.CONFIG in a window like a Control Panel) | done |
+| Exchange | Shared Folder… (a GS/OS folder as a DOS drive) | done |
+| Exchange | 1.2 and 1.44 MB Images… (high-density floppy images in A: and B:) | done |
 
 ## PC hard disks
 
@@ -39,7 +41,7 @@ half-made files are removed.
 Panels: the GS Transporter icon on the left, on the right the hard disks
 C: and D:, the floppies A: and B: (each with a … button that opens
 Standard File), EMS memory and the network card (pop-ups), the PC
-speaker, CGA composite colours, the printer (off, printer port or a file)
+speaker, the AdLib card, CGA composite colours, the printer (off, printer port or a file)
 and COM1. It reads the first `GST.CONFIG` there is: in the program's own
 folder (as GS Transporter looks), then `*/GST`, then `*/SYSTEM`; with
 none, *Save* makes one beside the program. *Save* rewrites only the
@@ -50,9 +52,27 @@ comment, or goes at the end. The window is `rWindParam1 1` in
 field by field there, as prez has no templates for them); the code is
 `src/settings.s`. `mkseticon.py` makes the icon at twice its size.
 
-## Diagnostics
+## Shared Folder
 
-*Card → Diagnostics…* shows, in the same frame as Settings, what GS
+*Exchange → Shared Folder…* chooses the GS/OS folder that DOS gets as a
+drive, with its letter (E: to J:), and turns it on or off: the `SHARE` line
+of `GST.CONFIG`. The … button opens the "save" dialog of Standard File: open
+the folder, then Save (the file name does not matter, nothing is written).
+In DOS `PRODRIVE /S` asks GS Transporter for it. The code is Settings' own
+(`src/settings.s`), with the window `rWindParam1 3`.
+
+## 1.2 and 1.44 MB Images
+
+*Exchange → 1.2 and 1.44 MB Images…* puts image files of these sizes in A:
+and B: (the `FLOPPYA` and `FLOPPYB` lines of `GST.CONFIG`), and says that
+they work only as images: the card's own drives are double density. *Save*
+refuses a file that is not there or is not 1,228,800 or 1,474,560 bytes
+long; a drive that was not changed keeps its image, of any size. The code
+is Settings' own (`src/settings.s`, `hdcheck`), with `rWindParam1 4`.
+
+## Card Info
+
+*Card → Card Info…* shows, in the same frame as Settings, what GS
 Transporter will find: the PC Transporter's slot (found the way GS
 Transporter finds it, without writing to the card's RAM), the network
 card of `ETHER` (told apart as PCTPKT does: CoGS answers `A2` at its ID

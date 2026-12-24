@@ -48,16 +48,24 @@ XT BIOS reads one sense interrupt, so the reset statuses are dropped at the
 next command. The 8255 switches (port 062) give two floppy drives and a
 CGA, as AEPC does. The settings panel swaps the images while the PC runs
 (keys 6 and 7). Tested in EmuBuddy: `DIR`, `TYPE`, `COPY` on 720K and
-1.44M images, `FORMAT` of a 360K image (the BIOS sees 360K drives), a disk
+1.44M images, `FORMAT` of a 360K image, a disk
 swapped from the panel, the files then read with mtools.
 
 Drive types: AE's BIOS answers INT 13h function 08h from a table in its
 own RAM (F000:FFA7-FFAE: each drive's size in sectors, low bytes then high
-bytes) that the host fills: more than 720 sectors is a 720K drive (type 3),
-else 360K. GS Transporter fills it from the images (a drive with no image counts
-as 720K), so DOS's FORMAT makes 720K or 360K as the image is. DOS reads the
-types when it starts: after changing an image to another size, restart the
-PC (R in the panel). Tested: `FORMAT B:` of a blank 720K image.
+bytes) that the host fills. GS Transporter fills it from the images (a drive
+with no image counts as 720K). AE's routine (F000:EEA6) knows 360K and 720K
+only, so `biosflop` in `fdc.s` replaces it, in memory before `AEPCBIOS` goes
+to the card, with one that also gives types 2 (1.2M, 15 sectors) and 4
+(1.44M, 18 sectors); the file itself is not changed, and a BIOS whose
+routine has another checksum is left alone. DOS's FORMAT then makes the
+size of the image. DOS reads the types when it starts: after changing an
+image to another size, restart the PC (R in the panel) before `FORMAT`;
+reading and writing need no restart (a transfer goes on to the end of the
+image's track even if DOS's EOT still says 9). 1.2M and 1.44M are for image
+files only. Tested in EmuBuddy with MS-DOS 5 and FreeDOS: `FORMAT /S` of
+blank 1.2M and 1.44M images, files compared, the PC started from both,
+images changed while it runs; 360K and 720K as before.
 
 ![The settings panel](pctgs-panel.png)
 
@@ -145,6 +153,7 @@ used for the tests has no HFS FST, so HFS is not tested yet.
 
 | Command | Block | Does |
 |---|---|---|
+| `$A1` SHARE | `A1` | the `SHARE` line of `GST.CONFIG` (C string from byte 1, empty: none or `OFF`), for `PRODRIVE /S` |
 | `$A0` HELLO | `A0` | byte 1 = version, byte 2 = what is there (bit 0 SET_MARK, 1 SET_EOF, 2 RENAME, 3 folders); AEPC answers `$F2` (unknown) |
 | `$CE` SET_MARK | `CE`, position (3 bytes, high first) | the open file's mark (or the folder image's) |
 | `$D0` SET_EOF | `D0`, size (3, high first) | the open file's size |
@@ -470,6 +479,30 @@ leaving the PC in graphics mode (the next program could crash too).
 length, the saved frame keeping its shape, and leaves out the modules with
 386 code. `tools/v30check` finds such code in the emulator.
 
+**Sound** (`adlib.s`). An AdLib card is a YM3812 at two ports: 388 takes the
+register number and gives the status, 389 takes the data. Programs read 388 6
+and 35 times between two writes, to wait; stopping the V30 at each would take
+milliseconds. So 388 is not routed: the number stays in the dual-ported RAM
+until the data comes to 389, the only stop, and the handler then puts the
+status there. The timers end at once, which is what programs look for to
+find the card.
+
+The Ensoniq has no FM. Each of the nine channels is one oscillator playing
+one period of what its two operators give (waveforms, MULT, feedback, both
+connections), worked out for the modulator's level in 3 dB steps and kept in
+the Ensoniq's RAM, 237 waves at most. The envelopes run 60 times a second:
+the carrier's is the volume, the modulator's picks the wave. With 16
+oscillators on, the Ensoniq runs at 49716 Hz, the YM3812's own rate, so the
+pitches are exact. The five drums are three noise oscillators, a sine and
+channel 6. Not there: vibrato, tremolo. Against a model of the chip the
+first eight harmonics of three test instruments are within a few dB.
+
+The speaker sounds as a square wave while the timer drives it (port 61, bits
+0 and 1); programs that move the bit themselves still click it.
+
+With `VIDEO SWITCH` the program's clock stood still (it was read with the
+screen), so disk writes were flushed only on quitting; it now always runs.
+
 ## Phases
 
 | # | What | Done when |
@@ -497,11 +530,11 @@ length, the saved frame keeping its shape, and leaves out the modules with
 | 7.7 | Speed and memory: CPU speed measured, memory from the Memory Manager; screen refresh by speed, `EMS AUTO` | **done** |
 | 7.7b | AppleSqueezer recognised (board, core, HDMI modes); GS Turbo HDMI modes for the PC's screen (plan above) | recognition **done**; modes need a Turbo to test |
 | 7.8 | A video card of its own for the PC: EGA/VGA is not possible (the card traps ports, not memory writes; VGA needs 64 KB at `A000`, where the BIOS and EMS's frame are). Hercules (720 × 348 mono, 32 KB at `B000`) and MDA text are, if the V30 has RAM at `B0000-B7FFF`: MAME's notes say the 768 KB span `0-BFFFF`, but its code treats the `B` segment as the CGA's 16 KB mirrored. Waiting for the DEBUG test in the README on a real card | waiting |
-| 7.9 | PC speaker on the Ensoniq: a real tone for PIT channel 2 | |
+| 7.9 | Sound on the Ensoniq: the PC speaker as a real tone (PIT channel 2), an AdLib card | **done** in EmuBuddy, not yet tried on a real card |
 | 7.10 | The PC in a desktop window (NDA), next to the Finder | |
 | 7.11 | HFS test of the shared folders (with HFS.FST) | |
 | 7.12 | Physical floppy drives on the card's own MFM controller (a SWIM in ISM mode, `$CF20-$CF27`; AEPC drives it at `$52E3-$632E`): TransDrive 5.25" (360K), TransDrive 3.5" and the Apple 3.5 Drive (720K), plugged into the card's DB19. First an ISM with a drive in EmuBuddy (MAME's swim1 as the reference), then tests on real hardware | |
-| 7.13 | A 1.44M floppy type for images: AE's BIOS knows 360K and 720K only; GS Transporter would patch it in card RAM after loading it (AEPCBIOS itself is not changed or shipped). Not for physical drives: the card's controller is double density only | |
+| 7.13 | 1.2M and 1.44M floppy types for images: AE's BIOS routine replaced in memory (AEPCBIOS itself is not changed or shipped). Not for physical drives: the card's controller is double density only | **done** in EmuBuddy, not yet tried on a real card |
 
 Every phase is tested headless in EmuBuddy (its card emulation runs any host
 software). Real hardware is checked at the end of phases 1, 3 and 4.
