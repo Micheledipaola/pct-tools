@@ -15,6 +15,7 @@ for real hardware and were developed and tested in the
 | [`gsos/`](gsos/), [`docs/GSOS_PORT.md`](docs/GSOS_PORT.md) | **GS Transporter** (version 0.7, in progress; called PCT.GS until 0.5): runs MS-DOS on the PC Transporter under GS/OS in place of `AEPC.SYSTEM`. See [GS Transporter](#gs-transporter) below. [`gsos/disk/`](gsos/disk/) builds a 32 MB boot volume |
 | [`docs/AEPC_PROTOCOL.md`](docs/AEPC_PROTOCOL.md) | What `AEPC.SYSTEM` does for the V30: start-up, IRQ, every PC port, hard disk, clock, floppy, mailbox |
 | [`tools/dis816.py`](tools/) | 6502/65816 flow-tracing disassembler (Merlin 32 output); with `aepc_cfg.py` it rebuilds a byte-identical source of your own `AEPC.SYSTEM` |
+| [`tools/v30check/`](tools/v30check/) | makes EmuBuddy log the instructions the card's V30 does not have, for programs that work in the emulator and crash on the card |
 | [`mouse/`](mouse/) | **PCTMOUSE.COM**: an INT 33h mouse driver for DOS programs, on the IIgs mouse under GS Transporter |
 | [`dos/`](dos/) | small programs: **PCTQUIT** (back to the IIgs), **APLCLOCK** (DOS date and time from the IIgs), **PCTANSI** (ANSI colours for FreeDOS), **TEXT80** (back to text after a program that stopped in graphics) |
 | [`gsos/disk/freedos/`](gsos/disk/freedos/) | builds the C: disk of the 32 MB volume: FreeDOS with the OpenGEM desktop and PC/GEOS |

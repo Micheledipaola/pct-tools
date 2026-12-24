@@ -96,7 +96,8 @@ move after the flush, as the reference says, before it sends a command;
 
 `test/cogs_sim.py` runs `PCTPKT.COM` on a simulated 8086 against a simulated
 card and router (DHCP, ARP, unicast; Wi-Fi, wired, firmware before 1.26).
-Version 1.1 passes. On a real CoGS (24 December 2026, slot 7, Wi-Fi) it
+Versions 1.1 and 1.2 pass; for 1.2 it also checks that every exchange with
+the card is between two writes to port `317h`. On a real CoGS (24 December 2026, slot 7, Wi-Fi) it
 gets its own address with mTCP's `DHCP`, and `PING www.brutman.com` answers
 4 out of 4 (165 ms). With the volume itself on a CoGS network disk, 1.1
 stopped in `DHCP`; 1.2 gets its address and `PING` answers.

@@ -1,3 +1,5 @@
 *.LST
 *.lst
 __pycache__/
+_FileInformation.txt
+l.log

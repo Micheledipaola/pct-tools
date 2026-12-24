@@ -442,6 +442,34 @@ turns it off while the settings are open and when it quits, as AEPC does;
 before, the settings and then the Finder stayed hidden behind the PC's
 picture. With `VIDEO SHR` it is always off.
 
+**Taking turns on the network card** (0.7, `ether.s`, `pctgs.s`). A CoGS can
+serve GS/OS's network disks and the PC's network at once. The PC's packet
+driver polls the card from the timer tick, also while the PC waits for a disk
+read, and the interrupt handler served those port accesses in the middle of
+GS/OS's own exchange with the card: each took the other's bytes, and
+everything stopped. Now:
+
+- PCTPKT 1.2 writes 1 to port 317 before an exchange with the card and 0
+  after it. Meanwhile the main loop makes no GS/OS call (`ethgate`); after
+  two seconds the exchange is taken as lost.
+- During the GS/OS calls (disk, floppy images, printer file, shared folders,
+  settings) `gs_busy` is on, and the PC's accesses to ports 300-317 wait: the
+  handler turns the card's interrupt off and the main loop serves them later,
+  as it does for the clock.
+
+**Two mice, one movement** (0.7). The serial mouse and the InPort mouse read
+the same ADB mouse. While a driver has the InPort's interrupts on (`ip_use`),
+the serial one leaves the movement alone, even if a DOS driver has COM2 on.
+
+**The FreeDOS disk** (0.7, `gsos/disk/freedos`). The volume's C: is FreeDOS
+(kernel 2044 for the 8086, FreeCOM) with OpenGEM and PC/GEOS. PC/GEOS
+Ensemble's kernel is built with `SUPPORT_32BIT_DATA_REGS`: its thread switch
+saves the 386's 32-bit registers, FS and GS. On the V30 it crashed there,
+leaving the PC in graphics mode (the next program could crash too).
+`mkgeos.py` changes those places to 16-bit instructions of the same
+length, the saved frame keeping its shape, and leaves out the modules with
+386 code. `tools/v30check` finds such code in the emulator.
+
 ## Phases
 
 | # | What | Done when |
