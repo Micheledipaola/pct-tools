@@ -73,8 +73,8 @@ writes, and there is no room for VGA's 64 KB at `A000`). The roadmap is in
 [`docs/GSOS_PORT.md`](docs/GSOS_PORT.md). Real hardware reports are
 welcome: see [Help wanted](#help-wanted-tests-on-a-real-pc-transporter).
 
-**First run on a real card** (5 December 2026): a real PC Transporter
-(slot 6) in a IIgs with an AppleSqueezer v1 (2.8 MHz, 13 MB).
+**Tested on a real card** (first run 5 December 2026, version 0.7 on 24
+December): a real PC Transporter (slot 6) in a IIgs with an AppleSqueezer v1 (2.8 MHz, 13 MB).
 
 | Works on the real card | Notes |
 |---|---|
@@ -82,27 +82,31 @@ welcome: see [Help wanted](#help-wanted-tests-on-a-real-pc-transporter).
 | Drive D: (`DISK2`) | |
 | EMS, 11 MB with `EMS AUTO` | `EMSTEST` 688 pages, 0 bad; `EMS4TEST` all OK. The page frame moved to `9000` (the card has no RAM at `A000`), and the page count now comes through ports 2AA-2AB (2AC-2AD read `FF`) |
 | Coloured text, composite colours (`COLTEST`) | as in the emulator |
-| Windows 3.0 | runs, with the open problems below |
+| Windows 3.0 | with the serial mouse or the InPort bus mouse |
+| Color Switch (`VIDEO SWITCH`) | the settings panel comes and goes, and the Finder is back after quitting (0.7) |
+| FreeDOS, OpenGEM, `PCTMOUSE` | the C: disk of the 0.7 volume |
+| PC/GEOS | with the mouse; use it only with an accelerator on (below) |
+| Network on a CoGS, Wi-Fi | DHCP and ping, also with the volume itself on a CoGS network disk (PCTPKT 1.2) |
 
-Open problems on the real card:
+Solved since the first run: the very slow mouse and redraw of Windows on
+Super Hi-Res, the settings and the Finder hidden behind the Color Switch's
+picture, `NET` stopping when the PC's disks are on the same CoGS.
 
-- **Windows and its mouse are slow on Super Hi-Res.** Since 24 December the
-  screen is copied band by band and the bands that change are followed
-  closely: in the emulator at 2.8 MHz the pointer moves every 2 to 6 frames
-  instead of 34 to 76. To be checked on the real card.
-- **Color Switch** (`VIDEO SWITCH`): the settings, and the Finder after
-  quitting, were hidden behind the PC's picture. Fixed on 24 December; to
-  be checked on the real card.
+Known limits on the real card:
+
+- **At 2.8 MHz** the pointer in Windows is still a little jerky on Super
+  Hi-Res. The InPort mouse is the smoother one in the emulator; `VIDEO
+  SWITCH` (with AE's Color Switch) and an accelerator help too.
+- **PC/GEOS** takes very long to load at 2.8 MHz, the first 30 seconds or
+  more on a black screen.
+
+Changed, but not yet confirmed on the real card (reports welcome):
+
 - **A locked hard disk** (`MSDOSVOL` locked, or its volume write-protected)
-  made Windows stop. Since 24 December GS Transporter says so at start-up and
-  waits for a key; DOS then reports "Write protect error".
-- **Alt in Windows**: fixed on 5 December 2026, to be checked on the real
-  card. The scan codes now also go to port 60, where Windows's
-  `KEYBOARD.DRV` reads them (AE's BIOS reads port 64), and Alt+F no longer
-  sends an extra lone Alt that closed the menu again.
-- **The mouse pointer and menu bars** sometimes look broken for a moment
-  while they move: the screen is copied while the PC draws on it; the next
-  redraw puts it right.
+  used to make Windows stop. GS Transporter now says so at start-up and waits
+  for a key; DOS then reports "Write protect error".
+- **Alt in Windows**: Alt+F and the other menu keys (the scan codes now also
+  go to port 60, where Windows's `KEYBOARD.DRV` reads them).
 
 ## GS Transporter Tools
 
@@ -287,8 +291,8 @@ screen for each step.
 2. **DOS.** FreeDOS and OpenGEM (or your own DOS) should start from C:. Then, in
    DOS, type `dir d:`: drive D: is `MSDOSVOL2`, with the DOS tools.
 3. **Tools.** `copy b:*.* c:\` (drive B: is the DOSTOOLS floppy image).
-4. **EMS.** Add `DEVICE=C:\PCTEMS.SYS` to `C:\CONFIG.SYS`
-   (`edit c:\config.sys`). Then Open Apple-Esc, down arrow to
+4. **EMS.** With your own DOS, add `DEVICE=D:\PCTEMS.SYS` to
+   `C:\CONFIG.SYS` (the FreeDOS disk has it). Then Open Apple-Esc, down arrow to
    *EMS memory*, Return until it shows `auto`, `S` (save), `Q` (quit), and start GS Transporter again.
    Run `mem` (it should list EMS), then `emstest` and `ems4test`: both
    should end with OK.
@@ -320,14 +324,19 @@ Tools needed: `nasm`, plus Python 3 with `py65` for the 6502 driver.
 The built files (`.COM`, `ETHER`) are committed too, so nothing has to be
 built to use them.
 
+The 32 MB volume: `gsos/disk/mkhd.sh System.Disk.po OUT.po` with Apple's
+System Disk of System 6.0.1 (see [gsos/disk](gsos/disk/README.md)).
+
 ## Status
 
 | Tool | EmuBuddy | Real PC Transporter |
 |---|---|---|
 | PRODRIVE | tested | tested (a file saved with EDIT opens in Teach) |
 | ETHER + PCTPKT with Uthernet II | tested under AEPC (DHCP, ping, HTTP) and GS Transporter (DHCP, ping) | not yet |
-| GS Transporter | phases 1-6 tested | MS-DOS and Windows 3.0 run (slot 6, AppleSqueezer, 2.8 MHz); EMS: 11 MB, EMSTEST and EMS4TEST all OK; coloured text and composite colours OK; drive D: OK |
-| PCTPKT with CoGS | version 1.1 follows the CoGS SDK 1.0; tested on a simulated card (`net/test/cogs_sim.py`) | tested on Wi-Fi: DHCP and ping (24 December 2026) |
+| GS Transporter | phases 1-6 tested | 0.7 tested: MS-DOS, FreeDOS, Windows 3.0, OpenGEM, Color Switch, EMS, drive D: (see [above](#gs-transporter)) |
+| PCTPKT with CoGS | version 1.2 follows the CoGS SDK 1.0; tested on a simulated card (`net/test/cogs_sim.py`) | tested on Wi-Fi: DHCP and ping, also with the disks on the same CoGS |
+| PCTMOUSE | tested with OpenGEM, PC/GEOS and Windows 3.0 | tested with OpenGEM and PC/GEOS |
+| PCTANSI, APLCLOCK, PCTQUIT, TEXT80 | tested | the coloured prompt shows; the others not reported yet |
 
 Reports from real hardware are welcome.
 

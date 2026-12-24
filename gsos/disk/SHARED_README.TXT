@@ -1,0 +1,1 @@
+SHARED: a folder for both GS/OS and DOS.In DOS:  prodrive /GS.TRANSPORTER/SHARED E:  (LASTDRIVE=Z in CONFIG.SYS)Files copied to E: appear here; TXT files are converted.
