@@ -38,7 +38,7 @@ mhome    pea MCENTER            ; PosMouse to the centre
 * otherwise, once a tick, the mouse is read
 mousepoll lda m_idx
          cmp #5
-         beq :read
+         beq :read0
          sep #$20
          lda #1                 ; data ready
          sta m_dr
@@ -58,6 +58,9 @@ mousepoll lda m_idx
          sta pic_irr
 :r8      rep #$20
          rts
+:read0   lda ip_use             ; the bus mouse is in use: the movement is
+         and #$00FF             ; its own, even with a serial driver loaded
+         bne :rq
 :read    lda m_mcr              ; no packets until the PC's driver has
          and #$0008             ; the 8250 on (OUT2 and the receive
          beq :rq                ; interrupt): the bus mouse may be the
@@ -395,8 +398,8 @@ comrd    lda acc_port
          rts
 :iir     lda m_iir
          rts
-:lcr     lda #$FF
-         rts
+:lcr     lda m_lcr              ; read back, as a real 8250: CuteMouse
+         rts                    ; tests it (AE's driver gave $FF)
 :mcr     lda m_mcr
          rts
 :lsr     lda m_iir
@@ -450,6 +453,7 @@ ipwr     lda acc_port
          bpl :z
          stz ip_pend
          stz ip_on
+         stz ip_use
          stz ip_last
          lda #$10
          sta ip_id
@@ -475,13 +479,16 @@ ipwr     lda acc_port
          stz ip_on
          rts
 :m2      and #$18               ; interrupts on (timer or data)
-         beq :off
+         beq :nouse
+         lda #1
+         sta ip_use
          lda ip_reg+7
          and #$20               ; hold: the driver is reading
          bne :off
          lda #1
          sta ip_on
          rts
+:nouse   stz ip_use
 :off     stz ip_on
          rts
 iprd     lda acc_port
@@ -597,6 +604,7 @@ ip_adr   dw 0
 ip_reg   ds 8
 ip_id    dw $10
 ip_on    dw 0
+ip_use   dw 0                   ; a driver has the bus mouse on
 ip_pend  dw 0
 ip_last  dw 0
 ip_b     dw 0

@@ -431,8 +431,10 @@ for each pass of the main loop; each byte is read and compared in one step
 (unrolled code, the old copy's address patched in) and drawn at once if it
 changed. A band that changed and its two neighbours are looked at again on
 every other pass, so the pointer is followed. Same test, EmuBuddy at 2.8 MHz:
-the pointer moves every 2 to 6 frames and stops 2 to 6 frames after the
-card's own picture does.
+the pointer moves every 2 to 6 frames. Since the second version of the
+same day a hot band is read only in the columns around the last change, all
+the hot ones once a tick: the pointer is as smooth as on the card's own
+video (every 2.1 frames with the Mouse Systems mouse, 1.5 with the InPort).
 
 **The Color Switch** shows the card's picture while the CGA's video is on
 (`$CF2E` bit 3). GS Transporter keeps it on only with `VIDEO SWITCH`, and

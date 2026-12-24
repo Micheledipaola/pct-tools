@@ -24,6 +24,8 @@ BUFSZ	equ	1536
 
 P_REG	equ	300h		; card register 0
 P_LIN	equ	310h		; block: linear lo, mid, hi, count lo, hi, reg
+P_HOLD	equ	317h		; 1: an exchange with the card begins, 0: over (GS
+				; Transporter keeps GS/OS off the card meanwhile)
 P_CMD	equ	316h		; read: slot; write: 1 = card->mem, 2 = mem->card
 
 W_MR	equ	304h
@@ -235,7 +237,9 @@ f_send:
 	inc	byte [busy]
 	mov	ax,[bp+16]
 	mov	bx,[bp+8]
+	call	hold
 	call	[hw_send]
+	call	unhold
 	dec	byte [busy]
 	mov	dl,12
 	jc	error
@@ -293,7 +297,9 @@ f_term:
 	mov	[es:22h],ax
 	sti
 	inc	byte [busy]
+	call	hold
 	call	[hw_stop]
+	call	unhold
 	push	cs
 	pop	es
 	mov	ah,49h
@@ -308,9 +314,25 @@ poll_safe:
 	cmp	byte [busy],0
 	jne	.r
 	inc	byte [busy]
+	call	hold
 	call	[hw_poll]
+	call	unhold
 	dec	byte [busy]
 .r:	ret
+
+; keep GS/OS off the card during an exchange, and let it go (all registers
+; and flags kept)
+hold:	push	ax
+	mov	al,1
+	jmp	short unhold.p
+unhold:	push	ax
+	mov	al,0
+.p:	push	dx
+	mov	dx,P_HOLD
+	out	dx,al
+	pop	dx
+	pop	ax
+	ret
 
 int08:
 	pushf
@@ -331,7 +353,9 @@ int08:
 	push	cs
 	pop	ds
 	cld
+	call	hold
 	call	[hw_poll]
+	call	unhold
 	pop	es
 	pop	ds
 	popa
@@ -1008,7 +1032,9 @@ init:	mov	dx,m_banner
 	in	al,dx
 	cmp	al,0FFh
 	je	.w5100
+	call	hold
 	call	c_init
+	call	unhold
 	jc	fail
 	mov	word [hw_send],c_send
 	mov	word [hw_poll],c_poll
@@ -1333,7 +1359,7 @@ tries	db	0
 opens	db	0
 c_sync	db	0
 
-m_banner db 'PCTPKT 1.1 - packet driver for the PC Transporter (Uthernet II / CoGS)',13,10
+m_banner db 'PCTPKT 1.2 - packet driver for the PC Transporter (Uthernet II / CoGS)',13,10
 	db	'(C) 2026 Michele Di Paola - MIT License - github.com/Micheledipaola/pct-tools',13,10,'$'
 m_usage	db	'Usage: PCTPKT [0x60..0x80] [/M:xx:xx:xx:xx:xx:xx]',13,10,'$'
 m_inuse	db	'A packet driver is already loaded at that interrupt.',13,10,'$'
@@ -1350,8 +1376,8 @@ m_cogsref db	'The CoGS card refused LINK_OPEN (link layer busy?).',13,10,'$'
 m_ok	db	'Packet driver loaded at INT 0x$'
 m_slot	db	', card in slot $'
 m_uth	db	': Uthernet II (W5100)',13,10,'$'
-m_cogs	db	': CoGS (link layer, poll mode)$'
-m_cogs2	db	': CoGS (link layer)$'
+m_cogs	db	': CoGS, poll mode$'
+m_cogs2	db	': CoGS$'
 m_wifi	db	', Wi-Fi',13,10,'$'
 m_wired	db	', wired',13,10,'$'
 m_mac	db	'MAC address $'

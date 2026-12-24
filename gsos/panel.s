@@ -1386,7 +1386,7 @@ cfw_req  adrl 0
 cfg_head asc '# GST.CONFIG - written by GS Transporter (Open Apple-Esc changes it)',0D,00
 kw_spk   asc 'SPEAKER ',00
 m_off    asc 'OFF',00
-m_pntitle asc 'GS Transporter 0.6 Setup',00
+m_pntitle asc 'GS Transporter 0.7 Setup',00
 PNTITLEC = 28
 m_pncopy asc '(C) 2026 Michele Di Paola - MIT License - github.com/Micheledipaola/pct-tools',00
 m_pntab1 asc ' Settings ',00
@@ -1473,7 +1473,7 @@ m_pnslot asc 'slot ',00
 m_pnext  asc 'Save, then start GS Transporter again: disk and network change then.',00
 m_pnsaved asc 'Saved in GST.CONFIG. The disk and the network change at the next start.',00
 m_pnserr asc 'GST.CONFIG could not be written. GS/OS error $',00
-m_ab1    asc 'GS Transporter 0.6 - the PC Transporter under GS/OS',00
+m_ab1    asc 'GS Transporter 0.7 - the PC Transporter under GS/OS',00
 m_ab2    asc '(C) 2026 Michele Di Paola',00
 m_ab3    asc 'MIT License - github.com/Micheledipaola/pct-tools',00
 m_ab4    asc 'Runs MS-DOS on the Applied Engineering PC Transporter on an Apple',00

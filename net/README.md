@@ -27,6 +27,7 @@ Configuration*, so DOS programs never need to be told where the card is.
 | `313h`–`314h` | | block length (low, high) |
 | `315h` | | register number (0–15) for the block |
 | `316h` | slot number | `1`: register → PC memory, `2`: PC memory → register |
+| `317h` | the same | GS Transporter only. `1`: an exchange with the card begins, `0`: it is over |
 
 A block transfer moves the whole count on the 6502 side, from or to one
 register. It uses the same `$CF00` window that AE's own commands use, and it
@@ -73,6 +74,12 @@ busy counter keeps the timer out while the API is talking to the card.
 
 Build: `nasm -f bin -o PCTPKT.COM PCTPKT.ASM`.
 
+One CoGS can serve the PC's network and, to GS/OS, the network disks the
+PC's hard disks are on. The two must not talk to the card at the same time:
+since version 1.2 PCTPKT brackets each exchange with port `317h`, GS
+Transporter makes no GS/OS call meanwhile, and during its own GS/OS calls the
+PC's accesses to the card wait. Under `AEPC.SYSTEM` nothing does this.
+
 ## Tested
 
 In EmuBuddy (PC Transporter in slot 2, Uthernet II in slot 4, slirp):
@@ -89,4 +96,7 @@ move after the flush, as the reference says, before it sends a command;
 
 `test/cogs_sim.py` runs `PCTPKT.COM` on a simulated 8086 against a simulated
 card and router (DHCP, ARP, unicast; Wi-Fi, wired, firmware before 1.26).
-Version 1.1 passes; it has not run on a real card yet.
+Version 1.1 passes. On a real CoGS (24 December 2026, slot 7, Wi-Fi) it
+gets its own address with mTCP's `DHCP`, and `PING www.brutman.com` answers
+4 out of 4 (165 ms). With the volume itself on a CoGS network disk, 1.1
+stopped in `DHCP`; 1.2 gets its address and `PING` answers.

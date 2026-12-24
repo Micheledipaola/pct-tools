@@ -160,6 +160,8 @@ start    phk
          ldx #m_cyl
          jsr puts
          jsr newline
+         lda #'C'
+         jsr hdlocked
          jsr hdopen2            ; DISK2 in PCT.CONFIG: drive D:
          STEP $0A
          jsr geometry
@@ -205,6 +207,8 @@ mainloop         STEP $80
          jsr cgaretrace
          STEP $85
          jsr screenupd
+         jsr ethgate            ; the PC is talking to the network card:
+         bcs :nogs              ; GS/OS waits
          lda hdcmd
          beq :key
          STEP $86
@@ -217,8 +221,10 @@ mainloop         STEP $80
          jsr fdcsvc
          STEP $8A
          jsr mbpoll
+         stz gs_busy
          lda mb_quit
          bne :quit
+:nogs
          STEP $8B
          jsr keyin
          bcs :quit
@@ -227,9 +233,12 @@ mainloop         STEP $80
          jsr modtap
          lda k_panel
          beq :feed
+         jsr ethgate
+         bcs :feed
          stz k_panel
          STEP $8D
          jsr panel
+         stz gs_busy            ; (carry stays)
          bcs :quit
 :feed
          php                    ; the interrupt handler shares the 8259 state
@@ -690,8 +699,8 @@ ethtab   dw $0300               ; Ether: 300-30F, 316 (only with a slot)
          dfb $FF
          dw $030E
          dfb $FF
-         dw $0316
-         dfb $0F
+         dw $0316               ; (and 317)
+         dfb $FF
 routetab dw $02A8               ; EMS: 2A8 stops the V30, 2A9-2AF RAM only
          dfb $0F
          dw $03F2               ; floppy: DOR, MSR/data, DIR/CCR
@@ -795,6 +804,18 @@ service  php
          mx %11
 :wait    ldx ems_busy           ; EMS at work: the access waits for emsdo
          bne :tk
+         ldx gs_busy            ; GS/OS at work: the network card waits
+         beq :now
+         ldal PORTHI
+         and #$03
+         cmp #$03
+         bne :now
+         ldal PORTLO
+         cmp #$18
+         bcs :now
+         ldal PWAIT
+         bra :tk
+:now
          ldal CTLSET            ; bit 7: the V30 reads, bit 6: 16 bits
          sta acc_flags
          ldal PORTLO
@@ -860,7 +881,7 @@ portwr   lda acc_port+1
          cmp #$C0
          bcc :lpt
 :nlw
-         cmp #$17
+         cmp #$18
          bcs :cga
          jmp ethwr
 :lpt     jmp lptwr
@@ -972,7 +993,7 @@ portrd   lda acc_port+1
          cmp #$C0
          bcs :nlp
          jmp lptrd
-:nlp     cmp #$17
+:nlp     cmp #$18
          bcs :cga
          jmp ethrd
 :cga     jmp cgard
@@ -1410,7 +1431,15 @@ irqserve sep #$20
          bpl :tick
          ldal PORTHI            ; the clock port waits for the main loop
          and #$03
-         cmp #$02
+         cmp #$03
+         bne :not3
+         lda gs_busy            ; the network card too, during GS/OS calls
+         beq :serve
+         ldal PORTLO
+         cmp #$18
+         bcs :serve
+         bra :hold
+:not3    cmp #$02
          bne :serve
          ldal PORTLO
          cmp #$C0               ; the clock and EMS (2A8) wait for it
@@ -2439,9 +2468,37 @@ SPLIT    MAC
 :f
          <<<
 
+* open a disk's file (X = its OpenGS parameters) to read and write; a
+* locked file (error $4E) for reading only. hdro counts what cannot be
+* written. C = error, in A
+openrw   stx opn_x
+         stx opn1+6             ; the call's parameter address (its bank
+         stx opn2+6             ; is this program's)
+         lda #3
+         sta: 8,x
+opn1     GSOS $2010;hdopenp     ; OpenGS
+         bcc opn_ok
+         cmp #$004E
+         bne opn_er
+         ldx opn_x
+         lda #1
+         sta: 8,x
+opn2     GSOS $2010;hdopenp
+         bcs opn_r
+opn_ok   ldx opn_x
+         lda: 2,x
+         jsr hdprobe
+         clc
+opn_r    rts
+opn_er   sec
+         rts
+opn_x    dw 0
+
 * open the volume file(s), size -> last cylinder (4 heads, 17 sectors)
 hdopen   SPLIT hdname;hdp1;hdp2
-         GSOS $2010;hdopenp     ; OpenGS
+         stz hdro
+         ldx #hdopenp
+         jsr openrw
          bcs :err
          lda hdref
          sta hdmarkref
@@ -2454,7 +2511,8 @@ hdopen   SPLIT hdname;hdp1;hdp2
          stz hdxref
          lda hdp2               ; a second part?
          beq :one
-         GSOS $2010;hdxopenp
+         ldx #hdxopenp
+         jsr openrw
          bcs :err
          lda hdxref
          jsr hdblk
@@ -2481,7 +2539,9 @@ hdopen2  stz hd2on
 :go      ldx #m_hd2
          jsr puts
          SPLIT hd2name;hd2p1;hd2p2
-         GSOS $2010;hd2openp    ; OpenGS
+         stz hdro
+         ldx #hd2openp
+         jsr openrw
          bcs :err
          lda hd2ref
          jsr hdblk
@@ -2491,7 +2551,8 @@ hdopen2  stz hd2on
          stz hd2xref
          lda hd2p2
          beq :one
-         GSOS $2010;hd2xopenp
+         ldx #hd2xopenp
+         jsr openrw
          bcs :err
          lda hd2xref
          jsr hdblk
@@ -2511,7 +2572,8 @@ hdopen2  stz hd2on
          lda hd2cyl
          jsr putdec
          jsr newline
-         rts
+         lda #'D'
+         jmp hdlocked
 :err     pha
          ldx #m_hderr
          jsr puts
@@ -2519,6 +2581,46 @@ hdopen2  stz hd2on
          jsr puthex16
          jsr newline
          rts
+
+* A = an open file's refnum: can it be written? Its first sector is read
+* and written back as it is; a write-protected volume ($2B), or a file
+* open for reading only ($4E), refuses.
+hdprobe  sta hdmarkref
+         sta hdrwref
+         stz hdmark
+         stz hdmark+2
+         lda #512
+         sta hdrwlen
+         stz hdrwlen+2
+         GSOS $2016;hdmarkp     ; SetMarkGS
+         bcs :r
+         GSOS $2012;hdrwp       ; ReadGS
+         bcs :r
+         GSOS $2016;hdmarkp
+         bcs :r
+         GSOS $2013;hdrwp       ; WriteGS
+         bcc :r
+         inc hdro
+:r       rts
+
+* the drive A ('C' or 'D') cannot be written: say so, wait for a key (as
+* the PC starts, its programs only say "cannot write": Windows stops there)
+hdlocked ldx hdro
+         beq :r
+         sep #$20
+         sta m_lock
+         rep #$20
+         ldx #m_lock
+         jsr puts
+         sep #$20
+         stal $00C010
+:k       ldal $00C000
+         bpl :k
+         stal $00C010
+         rep #$20
+         jsr newline
+:r       rts
+hdro     dw 0
 
 * A = open file's refnum -> X = its size in blocks (512 bytes), C on error
 hdblk    sta hdeofref
@@ -2727,7 +2829,14 @@ hddo     lda hdcmd
 :ioerr   sta hdgserr            ; GS/OS error, for the status line
          lda hdlba
          sta hderrlba
-         lda #$0005             ; status 4 (sector not found) + 1
+         ldx #$0004             ; status 3 (write protected) + 1
+         lda hdgserr
+         cmp #$002B             ; volume protected, or file locked
+         beq :st
+         cmp #$004E
+         beq :st
+         ldx #$0005             ; status 4 (sector not found) + 1
+:st      txa
          jmp :done
 :ok      lda #1
 :done    sta hdstat
@@ -3264,7 +3373,7 @@ readtx   adrl 0
 closep   dw 1
 closeref dw 0
 
-m_title asc 'GS Transporter 0.6 - the PC Transporter under GS/OS'
+m_title asc 'GS Transporter 0.7 - the PC Transporter under GS/OS'
  dfb 13
  asc '(C) 2026 Michele Di Paola - MIT License'
  dfb $00
@@ -3292,6 +3401,12 @@ m_biosh asc 'Copy AEPCBIOS from your PC Transporter'
 m_hderr asc 'not found (see DISK in'
  dfb 13
  asc 'SYSTEM/GST.CONFIG), error $'
+ dfb $00
+m_lock asc 'C: IS LOCKED: the PC can read it but not write on it, and'
+ dfb 13
+ asc 'programs that write there (Windows on C:) will stop. Unlock'
+ dfb 13
+ asc 'the file or its volume (Finder: Icon Info), or press a key.'
  dfb $00
 m_eth asc 'Ether: network card in slot '
  dfb 0

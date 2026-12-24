@@ -12,9 +12,12 @@ for real hardware and were developed and tested in the
 | Tool | What it does |
 |---|---|
 | [`prodrive/`](prodrive/) | **PRODRIVE.COM**: a ProDOS directory as a DOS drive (`DIR`, `COPY`, `TYPE`, `DEL`...), with ProDOS text files read and written as DOS text. Under GS Transporter also `REN`, `MD`, `RD` and writing anywhere in a file |
-| [`gsos/`](gsos/), [`docs/GSOS_PORT.md`](docs/GSOS_PORT.md) | **GS Transporter** (version 0.6, in progress; called PCT.GS until 0.5): runs MS-DOS on the PC Transporter under GS/OS in place of `AEPC.SYSTEM`. See [GS Transporter](#gs-transporter) below. [`gsos/disk/`](gsos/disk/) builds a 32 MB boot volume |
+| [`gsos/`](gsos/), [`docs/GSOS_PORT.md`](docs/GSOS_PORT.md) | **GS Transporter** (version 0.7, in progress; called PCT.GS until 0.5): runs MS-DOS on the PC Transporter under GS/OS in place of `AEPC.SYSTEM`. See [GS Transporter](#gs-transporter) below. [`gsos/disk/`](gsos/disk/) builds a 32 MB boot volume |
 | [`docs/AEPC_PROTOCOL.md`](docs/AEPC_PROTOCOL.md) | What `AEPC.SYSTEM` does for the V30: start-up, IRQ, every PC port, hard disk, clock, floppy, mailbox |
 | [`tools/dis816.py`](tools/) | 6502/65816 flow-tracing disassembler (Merlin 32 output); with `aepc_cfg.py` it rebuilds a byte-identical source of your own `AEPC.SYSTEM` |
+| [`mouse/`](mouse/) | **PCTMOUSE.COM**: an INT 33h mouse driver for DOS programs, on the IIgs mouse under GS Transporter |
+| [`dos/`](dos/) | small programs: **PCTQUIT** (back to the IIgs), **APLCLOCK** (DOS date and time from the IIgs), **PCTANSI** (ANSI colours for FreeDOS), **TEXT80** (back to text after a program that stopped in graphics) |
+| [`gsos/disk/freedos/`](gsos/disk/freedos/) | builds the C: disk of the 32 MB volume: FreeDOS with the OpenGEM desktop and PC/GEOS |
 | [`ems/`](ems/) | **PCTEMS.SYS**: expanded memory (LIM EMS 4.0, up to 16 MB) for the PC in the IIgs's RAM, under GS Transporter (`EMS n` in `GST.CONFIG`) |
 | [`net/`](net/) | **ETHER** + **PCTPKT.COM**: networking. ETHER is an AE device driver that exposes the registers of another slot as PC I/O ports. PCTPKT is a packet driver for an Uthernet II (W5100) or a CoGS card. mTCP, WATTCP and other packet driver programs run on top |
 
@@ -90,6 +93,9 @@ Open problems on the real card:
 - **Color Switch** (`VIDEO SWITCH`): the settings, and the Finder after
   quitting, were hidden behind the PC's picture. Fixed on 24 December; to
   be checked on the real card.
+- **A locked hard disk** (`MSDOSVOL` locked, or its volume write-protected)
+  made Windows stop. Since 24 December GS Transporter says so at start-up and
+  waits for a key; DOS then reports "Write protect error".
 - **Alt in Windows**: fixed on 5 December 2026, to be checked on the real
   card. The scan codes now also go to port 60, where Windows's
   `KEYBOARD.DRV` reads them (AE's BIOS reads port 64), and Alt+F no longer
@@ -150,7 +156,7 @@ Mac or PC (new, enlarge, split).
 
 **GS Transporter**
 
-1. Download [`gsos/disk/GS.TRANSPORTER-0.6-32MB.zip`](gsos/disk/GS.TRANSPORTER-0.6-32MB.zip)
+1. Download [`gsos/disk/GS.TRANSPORTER-0.7-32MB.zip`](gsos/disk/GS.TRANSPORTER-0.7-32MB.zip)
    (GitHub: the file, then *Download raw file*) and write `GS.TRANSPORTER.32MB.po` to a 32 MB volume (CFFA3000, BOOTi, an SD or SCSI
    partition). It boots GS/OS 6.0.1 straight into GS Transporter.
    Everything is in the **`GST` folder**: `GS.TRANSPORTER` (also started
@@ -164,11 +170,17 @@ Mac or PC (new, enlarge, split).
    included): copy the file `AEPCBIOS` from the `AEPC` folder of your PC
    Transporter disk to **`/GS.TRANSPORTER/GST/AEPCBIOS`** (ProDOS type `$06`
    BIN, 8 KB). Without it GS Transporter stops at start-up and says where it looks.
-3. Copy your `MSDOSVOL` (the PC's hard disk made by AEPC) to `/GS.TRANSPORTER/`,
-   or write its path on the `DISK` line of `/GS.TRANSPORTER/GST/GST.CONFIG`.
-   Drive D: is `/GS.TRANSPORTER/MSDOSVOL2`, a formatted 16 MB disk with the DOS
+3. The PC's hard disk C: (`MSDOSVOL`) is ready: it starts FreeDOS and the
+   OpenGEM desktop; type `PCTQUIT` to go back to the IIgs. `GEOS` starts PC/GEOS:
+   **use it only with an accelerator on**. At 2.8 MHz it takes very long to
+   load, the first 30 seconds or more on a black screen: wait. OpenGEM is the
+   desktop for a IIgs at its own speed.
+   To use your own MS-DOS disk made by AEPC, copy your `MSDOSVOL` over it, or
+   write its path on the `DISK` line of `/GS.TRANSPORTER/GST/GST.CONFIG`.
+   Drive D: is `/GS.TRANSPORTER/MSDOSVOL2`, a formatted 8 MB disk with the DOS
    tools and mTCP already on it (the `DISK2` line; put a `#` in front of it for no
-   D:). For EMS, add `DEVICE=D:\PCTEMS.SYS` to `C:\CONFIG.SYS` once.
+   D:). For EMS, add `DEVICE=D:\PCTEMS.SYS` to `C:\CONFIG.SYS` once
+   (FreeDOS's `FDCONFIG.SYS` has it).
 4. Start the IIgs from the volume. Settings: Open Apple-Esc.
 5. Copy the DOS tools from drive B: to C: (see below).
 
@@ -176,8 +188,7 @@ Mac or PC (new, enlarge, split).
 
 The tools are already on drive D: (`MSDOSVOL2`), and on drive B:
 (`DOSTOOLS.720`, a 720K floppy image; the `FLOPPYB` line of
-`GST.CONFIG`). Your C: is your own `MSDOSVOL`, so GS Transporter does not put
-anything there: run them from D: (`d:`, then `emstest`), or copy them to
+`GST.CONFIG`). With your own `MSDOSVOL` as C:, run them from D: (`d:`, then `emstest`), or copy them to
 C: (step 2).
 
 | File | What it does |
@@ -185,6 +196,8 @@ C: (step 2).
 | `PRODRIVE.COM` | a GS/OS folder (or volume) as a DOS drive |
 | `PCTEMS.SYS` | EMS driver (LIM 4.0) for the memory GS Transporter gives the PC |
 | `PCTPKT.COM` | packet driver for the network (Ether), for mTCP |
+| `PCTMOUSE.COM` | mouse driver (INT 33h) |
+| `APLCLOCK.COM`, `PCTQUIT.COM`, `PCTANSI.COM`, `TEXT80.COM` | see [`dos/`](dos/) |
 | `EMSTEST.COM`, `EMS4TEST.COM` | EMS tests |
 | `COLTEST.COM` | coloured text and composite colours test |
 | `README.TXT` | the same in short |
@@ -271,8 +284,8 @@ screen for each step.
    line if you have one), the hard disks. Then the PC's screen. Note the
    line with and without an accelerator (it is also in Open Apple-Esc,
    right arrow: the About screen).
-2. **DOS.** MS-DOS should boot from C:. Then type `dir d:`: drive D: is
-   the empty `MSDOSVOL2` with a `README.TXT`.
+2. **DOS.** FreeDOS and OpenGEM (or your own DOS) should start from C:. Then, in
+   DOS, type `dir d:`: drive D: is `MSDOSVOL2`, with the DOS tools.
 3. **Tools.** `copy b:*.* c:\` (drive B: is the DOSTOOLS floppy image).
 4. **EMS.** Add `DEVICE=C:\PCTEMS.SYS` to `C:\CONFIG.SYS`
    (`edit c:\config.sys`). Then Open Apple-Esc, down arrow to
@@ -314,7 +327,7 @@ built to use them.
 | PRODRIVE | tested | tested (a file saved with EDIT opens in Teach) |
 | ETHER + PCTPKT with Uthernet II | tested under AEPC (DHCP, ping, HTTP) and GS Transporter (DHCP, ping) | not yet |
 | GS Transporter | phases 1-6 tested | MS-DOS and Windows 3.0 run (slot 6, AppleSqueezer, 2.8 MHz); EMS: 11 MB, EMSTEST and EMS4TEST all OK; coloured text and composite colours OK; drive D: OK |
-| PCTPKT with CoGS | version 1.1 follows the CoGS SDK 1.0; tested on a simulated card (`net/test/cogs_sim.py`) | not yet |
+| PCTPKT with CoGS | version 1.1 follows the CoGS SDK 1.0; tested on a simulated card (`net/test/cogs_sim.py`) | tested on Wi-Fi: DHCP and ping (24 December 2026) |
 
 Reports from real hardware are welcome.
 

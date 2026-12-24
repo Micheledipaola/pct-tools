@@ -6,6 +6,11 @@
 *            RAM, where the transfer reads them.
 *   316      read: the slot; write 1: register -> PC memory,
 *            write 2: PC memory -> register
+*   317      write 1: an exchange with the card begins, 0: it is over.
+* The PC's disks may be on the same card (a CoGS serves network disks to
+* GS/OS): a GS/OS call must not fall in the middle of the PC's exchange
+* (ethgate), nor the PC's accesses in the middle of a GS/OS call (gs_busy:
+* they wait).
 * The slot comes from PCT.CONFIG ("ETHER 4"). Without it the ports are not
 * routed and PCTPKT reports no driver.
 
@@ -13,16 +18,27 @@
 ethwr    lda acc_port
          cmp #$16
          beq ethblk
+         cmp #$17
+         beq :hold
          and #$0F
          ora eth_io
          tax
          lda acc_val
          stal $E0C000,x
          rts
+:hold    lda acc_val
+         sta eth_hold
+         rep #$20
+         lda tnow
+         sta eth_ht
+         sep #$20
+         rts
 
 ethrd    lda acc_port
          cmp #$16
          beq :slot
+         cmp #$17
+         beq :hold
          and #$0F
          ora eth_io
          tax
@@ -30,6 +46,33 @@ ethrd    lda acc_port
          rts
 :slot    lda eth_slot
          rts
+:hold    lda eth_hold
+         rts
+         mx %00
+
+* before GS/OS calls: carry set = not now, the PC is in an exchange with
+* the card (at most two seconds, then it is taken as lost). Clear: gs_busy
+* is on, and the caller turns it off when it has finished
+ethgate  php
+         sei
+         lda eth_hold
+         and #$00FF
+         beq :ok
+         lda tnow
+         sec
+         sbc eth_ht
+         cmp #120
+         bcs :ok
+         plp
+         sec
+         rts
+:ok      stz eth_hold
+         lda #1
+         sta gs_busy
+         plp
+         clc
+         rts
+         mx %11
 
 * port 316 written: a block transfer, from inside the card's service
 ethblk   lda acc_val
@@ -76,6 +119,9 @@ ethblk   lda acc_val
          mx %00
 
 eth_slot dw 0
+eth_hold dw 0
+eth_ht   dw 0
+gs_busy  dw 0
 eth_io   dw 0
 eth_cmd  dw 0
 eth_reg  dw 0

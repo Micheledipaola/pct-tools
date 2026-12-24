@@ -3,14 +3,18 @@
 * band: every byte is read from the card and compared in the same step with
 * the old copy, and drawn at once if it changed (12 cycles a byte when it
 * did not). A band that changed, and the two beside it, are "hot": they are
-* looked at again on every other pass, so the mouse pointer is followed
-* closely while the rest of the screen is swept in turn. Interrupts are off
-* for one line (80 bytes) at a time.
+* looked at again every tick, and only in the columns around the change, so
+* the mouse pointer is followed closely (some 20 bytes a line instead of
+* 80) while the rest of the screen is swept in turn. Interrupts are off for
+* one line at a time.
 * Before (0.6), the whole 16 KB were read, then compared, then drawn, before
 * anything was seen: over a second at 2.8 MHz while the mouse moved.
          mx %00
 
-GHEAT    = 8                    ; looks without a change until a band cools
+GHEAT    = 20                   ; looks without a change until a band cools
+
+GMARG    = 12                   ; columns (2 a byte) kept beside a change
+GHOTS    = 6                    ; hot bands in one pass at most
 
 gfxstep  lda gfull              ; a new mode: everything is drawn
          beq :nf
@@ -27,33 +31,36 @@ gfxstep  lda gfull              ; a new mode: everything is drawn
          mx %00
          stz grr
          stz ghp
-:nf      lda gphase
-         eor #1
-         sta gphase
-         beq :sweep
-* the next hot band, each at most once a tick
-         ldx ghp
-:hs      cpx #25
-         bcs :hw
-         lda gheat,x
-         and #$00FF
-         bne :hot
-         inx
-         bra :hs
-:hw      stx ghp                ; past the last one: again next tick
+:nf      lda ghp                ; the hot bands, each once a tick
+         cmp #25
+         bcc :hg
          lda tnow
          cmp ghtick
          beq :sweep
          sta ghtick
          stz ghp
-         bra :sweep
-:hot     sep #$20
+:hg      lda #GHOTS
+         sta ghn
+:hs      ldx ghp
+         cpx #25
+         bcs :sweep
+         inc ghp
+         lda gheat,x
+         and #$00FF
+         beq :hs
+         sep #$20
          dec gheat,x
          rep #$20
+         lda gcolr,x            ; its columns
+         and #$00FF
+         sta gwr
+         lda gcoll,x
+         and #$00FF
+         sta gwl
          txa
-         inx
-         stx ghp
-         bra gband
+         jsr gband
+         dec ghn
+         bne :hs
 * the next band in turn; a new sweep every tint_g ticks at most
 :sweep   lda grr
          cmp #25
@@ -70,11 +77,18 @@ gfxstep  lda gfull              ; a new mode: everything is drawn
 :go      tax
          inx
          stx grr
+         ldx #1                 ; the whole line
+         stx gwl
+         ldx #159
+         stx gwr
 
-* gband: A = band (0-24)
+* gband: A = band (0-24), gwl-gwr = columns (2 * byte + 1)
 gband    sta gbn
-         stz gdirty
          tax
+         stz gdirty
+         lda #160
+         sta gmin
+         stz gmax
          lda gforce,x
          and #$00FF
          sta gfc
@@ -95,6 +109,33 @@ gband    sta gbn
          asl                    ; comes as 2 * column + 1)
          dec a
          sta gshr
+         lda gwl                ; into the unrolled code at the first
+         dec a                  ; column, and out of it after the last
+         sta gwt                ; (an RTS put there)
+         lsr
+         sta gwb
+         lda gwt
+         asl
+         asl
+         adc gwt
+         asl                    ; (column - 1) * 10 = byte * 20
+         adc #gcmp
+         sta grj+1
+         lda gwr
+         inc a
+         sta gwt
+         asl
+         asl
+         adc gwt
+         asl
+         tax
+         sep #$20
+         lda gcmp,x
+         sta gwo
+         lda #$60
+         sta gcmp,x
+         rep #$20
+         stx gwx
          lda #4
          sta gcnt
 :l       lda gsrc
@@ -117,26 +158,73 @@ gband    sta gbn
          sta gsrc
          dec gcnt
          bne :l
-         lda gdirty
-         beq :r
-         ldx gbn                ; it changed: hot, and the bands beside it
+         ldx gwx
          sep #$20
-         lda #GHEAT
-         sta gheat,x
-         sta gheat+1,x
-         cpx #0
-         beq :r8
+         lda gwo
+         sta gcmp,x
+         rep #$20
+         lda gdirty
+         bne :hot
+         rts
+:hot     lda gmin               ; it changed: hot in the columns around the
+         sec                    ; change, and so are the bands beside it
+         sbc #GMARG
+         bpl :mn
+         lda #1
+:mn      sta gmin
+         lda gmax
+         clc
+         adc #GMARG
+         cmp #160
+         bcc :mx
+         lda #159
+:mx      sta gmax
+         ldx gbn
+         sep #$20
+         stz gheat,x            ; (its own columns: from now)
+         rep #$20
+         jsr gwarm
+         ldx gbn
+         inx
+         jsr gwarm
+         ldx gbn
+         beq :r
          dex
-         sta gheat,x
-:r8      rep #$20
+         jsr gwarm
 :r       rts
+
+* gwarm: band X hot, its columns widened to gmin-gmax
+gwarm    sep #$20
+         lda gheat,x
+         beq :new
+         lda gmin
+         cmp gcoll,x
+         bcs :rt
+         sta gcoll,x
+:rt      lda gmax
+         cmp gcolr,x
+         bcc :h
+         sta gcolr,x
+         bra :h
+:new     lda gmin
+         sta gcoll,x
+         lda gmax
+         sta gcolr,x
+:h       lda #GHEAT
+         sta gheat,x
+         rep #$20
+         rts
 
 * one line: A = its offset in the CGA's memory and in the old copy
 grow     sta grx
          php
          sei
          jsr claim
-         lda grx
+         lda gfc                ; (all of a line: from its start)
+         bne grg0
+         lda gwb
+grg1     clc
+         adc grx
          sep #$20
          mx %10
          stal PTR0
@@ -146,10 +234,14 @@ grow     sta grx
          stal PTR2
          ldx grx
          lda gfc
-         bne :all
-         jsr gcmp
+         bne grall
+grj      jsr gcmp
          bra grd
-:all     ldy #1                 ; all of it, changed or not
+         mx %00
+grg0     lda #0
+         bra grg1
+         mx %10
+grall    ldy #1                 ; all of it, changed or not
 gra      ldal PDATA
 gpa      stal $000000,x         ; (the old copy, set by gpatch)
          jsr gput
@@ -184,6 +276,13 @@ gtab     lda expw+512,x         ; (the mode's table, set by modeset)
          lda gb
          stal SHR,x
          sty gdirty
+         cpy gmin
+         bcs :n1
+         sty gmin
+:n1      cpy gmax
+         bcc :n2
+         sty gmax
+:n2
          sep #$20
          mx %10
          ldx grx
@@ -232,7 +331,15 @@ gpatch   ldx #0
          rep #$20
          rts
 
-gphase   dw 0
+ghn      dw 0
+gwl      dw 1                   ; the columns to look at
+gwr      dw 159
+gwb      dw 0                   ; first byte
+gwt      dw 0
+gwx      dw 0                   ; where the RTS is, and what it replaced
+gwo      dw 0
+gmin     dw 0                   ; the columns that changed
+gmax     dw 0
 grr      dw 25                  ; next band of the sweep
 ghp      dw 0                   ; where to look for the next hot one
 ghtick   dw 0
@@ -243,3 +350,5 @@ grx      dw 0
 gshr     dw 0
 gheat    ds 26
 gforce   ds 26
+gcoll    ds 26
+gcolr    ds 26

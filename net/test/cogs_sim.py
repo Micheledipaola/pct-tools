@@ -93,6 +93,7 @@ class Card:
 class PC:
     def __init__(self, card, args=b''):
         self.c = card; self.out = ''; self.lin = bytearray(7); self.got = []; self.rc = None
+        self.hold = self.holds = self.loose = self.up = 0
         u = self.u = Uc(UC_ARCH_X86, UC_MODE_16); u.mem_map(0, 0x110000)
         u.mem_write(SEG*16 + 0x100, open(COM, 'rb').read())
         u.mem_write(SEG*16 + 0x80, bytes([len(args)]) + args + b'\r')
@@ -110,8 +111,11 @@ class PC:
         self.u.emu_start(cs*16 + ip, 0x7FFF0, count=5_000_000)
     def pin(self, u, port, size, _):
         if port == 0x316: return 4
+        if 0x300 <= port < 0x310 and self.up and not self.hold: self.loose += 1
         return self.c.rd(port & 15) if 0x300 <= port < 0x310 else 0xff
     def pout(self, u, port, size, v, _):
+        if port == 0x317: self.hold = v; self.holds += v; self.up = 1
+        if 0x300 <= port < 0x310 and self.up and not self.hold: self.loose += 1   # outside an exchange
         if 0x300 <= port < 0x310: self.c.wr(port & 15, v)
         elif 0x310 <= port < 0x316: self.lin[port & 7] = v
         elif port == 0x316:
@@ -183,6 +187,7 @@ def scenario(name, wifi, **k):
     if wifi:
         x = bytearray(dhcp(REAL, 5)); x[36:38] = b'\0\x44'; x[42] = 2
         c.inbound(bytes(x)); p.call(8); assert not p.recv(), "the card's own DHCP answer passed on"
+    assert p.holds and not p.loose and not p.hold, f'{p.loose} accesses outside an exchange (port 317)'
     print('ok  ', name, '|', p.out.split('\n')[2].strip())
 
 if __name__ == '__main__':
