@@ -4,6 +4,7 @@
 * built from res/strings_xx.py: a translation needs no change here.
 
          mx %00
+convent  ext
 
 GSOS     MAC
          jsl $E100A8
@@ -26,6 +27,7 @@ I_SETUP  = $0106
 I_ENL    = $0107
 I_SHARE  = $0108
 I_HDIMG  = $0109
+I_CONV   = $010A
 I_CLOSE  = 255
 * alerts (rAlertString IDs)
 A_ABOUT  = 1
@@ -127,7 +129,12 @@ domenu   lda tdata              ; the item
 :5b      cmp #I_HDIMG
          bne :5c
          jmp hdwin
-:5c      cmp #I_DIAG
+:5c      cmp #I_CONV
+         bne :5d
+         lda userid             ; in the other segment (cv.s)
+         jsl convent
+         rts
+:5d      cmp #I_DIAG
          bne :6
          jmp diag
 :6       cmp #I_RAM
@@ -137,19 +144,6 @@ domenu   lda tdata              ; the item
          beq :ny
          rts
 :ny      lda #A_NOTYET
-* an alert from rAlertString A; returns the button in A
-alert    sta aid
-         pha                    ; result
-         pea 4                  ; awResource: the ref is a resource ID
-         pea 0                  ; no substitution strings
-         pea 0
-         pea 0                  ; the ID
-         lda aid
-         pha
-         TOOL $590E             ; AlertWindow
-         pla
-         rts
-
 quit     pea 1                  ; ShutDownTools (ref is a handle)
          lda ssref+2
          pha
@@ -167,6 +161,7 @@ fatal    pha                    ; no tools: a system death message,
          TOOL $1503             ; SysFailMgr
          brk $00
 
+         put common.s
          put disk.s
          put settings.s
          put diag.s
@@ -175,23 +170,7 @@ fatal    pha                    ; no tools: a system death message,
          put setico.s
 
 * ---- data ----
-userid   dw 0
-pbank    dw 0
 ssref    adrl 0
 quitflag dw 0
-aid      dw 0
 err      dw 0
 qparm    dw 0
-taskrec  dw 0                   ; what
-         adrl 0                 ; message
-         adrl 0                 ; when
-         adrl 0                 ; where
-         dw 0                   ; modifiers
-tdata    adrl 0                 ; taskData: item, menu
-         adrl $001FFFFF         ; taskMask
-         adrl 0                 ; lastClickTick
-         dw 0                   ; clickCount
-         adrl 0                 ; taskData2
-         adrl 0                 ; taskData3
-         adrl 0                 ; taskData4
-         adrl 0                 ; lastClickPt

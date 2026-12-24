@@ -1414,61 +1414,6 @@ mfree    lda: 2,x
 :r       rts
 
 * ---- dialogs ----
-* SFPutFile2: prompt rPString A, the name at X (class 1); C set: cancelled
-putfile  sta pf_prompt
-         stx pf_name
-         lda #260
-         sta pathbuf
-         pea 120                ; where
-         pea 40
-         pea 2                  ; the prompt is a resource
-         pea 0
-         lda pf_prompt
-         pha
-         pea 0                  ; the name: a pointer (class 1)
-         lda pbank
-         pha
-         lda pf_name
-         pha
-         lda pbank
-         pha
-         pea sfreply
-         TOOL $0F17
-         lda sfgood
-         beq :c
-         clc
-         rts
-:c       sec
-         rts
-* SFGetFile2: prompt rPString A; C set: cancelled
-getfile  sta pf_prompt
-         lda #260
-         sta pathbuf
-         pea 120
-         pea 40
-         pea 2
-         pea 0
-         lda pf_prompt
-         pha
-         pea 0                  ; no filter
-         pea 0
-         pea 0                  ; no type list: every file can be chosen,
-         pea 0                  ; and readbpb says if it is not a PC disk
-         lda pbank
-         pha
-         pea sfreply
-         TOOL $0E17
-         lda sfgood
-         beq :c
-         clc
-         rts
-:c       sec
-         rts
-wait     TOOL $0A12             ; WaitCursor
-         rts
-arrow    TOOL $CA04             ; InitCursor
-         rts
-
 * ---- messages ----
 failed   sta errno
          jsr closeall
@@ -1646,21 +1591,6 @@ pchar    cmp #':'
 :r       rts
          mx %00
 
-* AlertWindow with substitution strings (C strings, subs); nsubs cleared
-alerts   sta aid
-         pha
-         pea 4                  ; awResource, C strings
-         lda pbank
-         pha
-         pea subs
-         pea 0
-         lda aid
-         pha
-         TOOL $590E
-         pla
-         stz nsubs
-         rts
-
 * ---- GST.CONFIG: DISK sub0 ----
 usecfg   jsr cfgopen            ; 1:, */GST or */SYSTEM GST.CONFIG
          bcc :op
@@ -1773,34 +1703,6 @@ cfo      sep #$20               ; one byte into cfout
          iny
          rts
 
-* A in hex (4 digits) -> C string at X
-hex4     sta lt
-         ldy #4
-:l       lda lt
-         and #$F000
-         xba
-         lsr
-         lsr
-         lsr
-         lsr
-         cmp #10
-         bcc :d
-         adc #6
-:d       adc #'0'
-         sep #$20
-         sta: 0,x
-         rep #$20
-         inx
-         asl lt
-         asl lt
-         asl lt
-         asl lt
-         dey
-         bne :l
-         sep #$20
-         stz: 0,x
-         rep #$20
-         rts
 * A (0-99) in decimal -> C string at X
 dec2     ldy #0
 :t       cmp #10
@@ -1860,7 +1762,6 @@ g_nfat   dw 0
 g_rsec   dw 0
 g_rootn  dw 0
 g_media  dw 0
-lt       dw 0
 lt2      dw 0
 lt3      dw 0
 lt4      dw 0
@@ -1888,11 +1789,6 @@ diskln   dw 0
 hfato    adrl 0
 hfatn    adrl 0
 hbuf     adrl 0
-pf_prompt dw 0
-pf_name  dw 0
-nsubs    dw 0
-subs     adrl 0,0,0,0,0,0,0,0,0,0
-sub0     ds 260
 sub1     ds 8
 sub2     ds 8
 plus     asc ' + '
@@ -1902,23 +1798,8 @@ nm_new   dw 9
 nm_big   dw 6
          asc 'BIGVOL'
 typelist dfb 1,$6F
-sfreply
-sfgood   dw 0
-         dw 0                   ; file type
-         adrl 0                 ; aux type
-         dw 0                   ; name: into namebuf
-         adrl namebuf
-         dw 0                   ; path: pointer to our buffer
-         adrl pathbuf           ; (relocated)
-namebuf  dw 68
-         ds 66
-pathbuf  dw 260                 ; buffer size
-         dw 0                   ; length (pathbuf+2), the path from +4
-         ds 256
 path2    dw 0
          ds 260
-dsparm   dw 1
-dspath   adrl 0
 crparm   dw 5
 crpath   adrl 0
          dw $C3                 ; access

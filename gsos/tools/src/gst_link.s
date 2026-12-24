@@ -4,3 +4,5 @@
  xpl
  asm gst.s
  sna main
+ asm cv.s
+ sna convert

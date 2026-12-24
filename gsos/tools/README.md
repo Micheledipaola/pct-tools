@@ -2,7 +2,8 @@
 
 A GS/OS desktop application for the PC Transporter: the things AE's own
 disks did around AEPC.SYSTEM, with menus and windows. The functions come
-one at a time.
+one at a time. Its version is that of GS Transporter (0.8; it said 0.1 until
+then).
 
 | Menu | Item | State |
 |---|---|---|
@@ -15,6 +16,7 @@ one at a time.
 | Card | Card Info… (the card, the network card, AEPCBIOS, the disks, the IIgs, the slots) | done |
 | Card | Test the Card's RAM… (a super hi-res picture of the card, its 24 chips coloured as they are tested) | done |
 | Card | Settings… (GST.CONFIG in a window like a Control Panel) | done |
+| Exchange | Convert Files… (texts, tables and data bases between DOS or Windows and the IIgs) | done |
 | Exchange | Shared Folder… (a GS/OS folder as a DOS drive) | done |
 | Exchange | 1.2 and 1.44 MB Images… (high-density floppy images in A: and B:) | done |
 
@@ -51,6 +53,86 @@ comment, or goes at the end. The window is `rWindParam1 1` in
 `res/gst.prez` (edit lines, pop-ups and radio buttons are written out
 field by field there, as prez has no templates for them); the code is
 `src/settings.s`. `mkseticon.py` makes the icon at twice its size.
+
+## Convert Files
+
+*Exchange → Convert Files…* reads a file and writes it in another form, in a
+new file: the original is only read. Texts:
+
+| It is | Make |
+|---|---|
+| DOS text (code page 850 or 437), Windows text, GS/OS text or Teach, AppleWorks word processor, AppleWorks GS word processor, WordStar (3 or 4, 5 to 7), RTF, WordPerfect 5.x, WordPerfect 4.x or for the IIgs | Teach document, GS/OS text, AppleWorks word processor, AppleWorks GS word processor, WordPerfect for the IIgs, DOS text (850 or 437), Windows text, RTF, WordPerfect 4.2 for DOS |
+
+- What the file is comes from its type (Teach, AppleWorks) or from its first
+  8 KB: line ends, and which set makes letters or lines of the bytes over
+  `$80`. WordStar 5 to 7 has a header; 3 and 4 have soft returns, or most
+  words end with bit 7. The guess can be changed in the window. Code pages
+  850 and 437 differ in few signs: 437 is chosen when there are corners of
+  single and double lines, or mathematical signs, and a note says to try the
+  other one if they come out wrong.
+- WordPerfect 6 or later (or with a password), Word, Quattro Pro and ZIP files
+  are told by how they start and refused by name; other files with zero bytes
+  are refused too.
+- Styles (`src/styles.s`): bold, italics, underline, superscript and
+  subscript go from and to AppleWorks GS, RTF and WordPerfect. Teach has no
+  superscript and subscript, AppleWorks and WordPerfect for the IIgs no
+  italics. WordStar and
+  AppleWorks files give theirs too. Fonts, sizes, colours, centred or
+  justified lines, notes, headers, footers and pictures are left out.
+- WordPerfect for the IIgs and 4.x for DOS are of one family, 5.x is another:
+  that is why they are two entries.
+- An AppleWorks GS document made here holds 5400 paragraphs at most.
+- WordStar: the lines that the word wrap made are joined, also at a soft
+  hyphen; soft spaces that justify are left out, those that were a tab become
+  one; `.PA` is a new page. Other dot commands and notes are left
+  out. Written from WordStar International's description of release 7, and tried only on
+  files made after it, not on ones that WordStar saved.
+- Characters go through the IIgs's own set. Those without an equivalent
+  become the nearest (box lines `+ - |`), or `?`, and the last message
+  counts these. AppleWorks has plain ASCII: *città* becomes *citta'*.
+- *Join the lines of each paragraph* makes one line of lines of 50
+  characters or more, up to an empty line, an indented one or a list.
+- Teach documents get Courier 10, so that tables stay straight, or Geneva 12
+  when the text is in paragraphs (joined lines, RTF, WordPerfect): Shaston 8
+  does not show the underline. AppleWorks files get side margins of 0 (the usual ones
+  with joined lines). They have no feature of AppleWorks 3.0.
+- DOS texts, RTF and WordPerfect for DOS are written as type BIN: PRODRIVE gives a BIN file to DOS byte
+  for byte, but changes the line ends of a TXT one.
+
+Tables (`src/tables.s`):
+
+| It is | Make |
+|---|---|
+| CSV, dBASE or FoxPro (DBF), Lotus 1-2-3 (WKS, WK1), AppleWorks data base, AppleWorks spreadsheet | AppleWorks spreadsheet, AppleWorks data base, CSV with commas, CSV with semicolons (and decimal commas) |
+
+- CSV is told by its first lines, or by its name: `;`, tab or comma, and
+  whether numbers have decimal commas. `1.234,50` becomes a number; `00123`,
+  a telephone number or more than 15 digits stay text.
+- Lotus's formulas become AppleWorks's when it has the same functions (sum,
+  average, count, minimum, maximum, if, and, or, round, absolute value,
+  integer, square root); the others become their last value. Parentheses are
+  added where the order could be read in two ways. Dates become text in a
+  spreadsheet (`2026-12-24`) and dates in a data base. AppleWorks's own
+  formulas go to CSV as values.
+- dBASE: deleted records are left out; so are memos and binary fields.
+- AppleWorks holds 999 rows, 127 columns and 70 characters in a cell (as
+  written here), 30 fields and 76 characters in a data base. What does not
+  fit is left out, and the last message counts it, as well as the formulas
+  that became values.
+- The cells are kept in the IIgs's free memory, up to 16382 rows.
+
+The numbers are converted by SANE. A spreadsheet's header is as AppleWorks
+3.0 writes it: the columns in it count from 1, which the File Type Note does
+not say, and 3.0 hangs if they do not.
+
+A text passes through a buffer, so it can be of any length. The code is
+`src/convert.s`; `mkcvt.py` makes its tables, and the resource fork of a
+Teach document, in `src/cvtabs.s`. Tested in EmuBuddy: the results compared
+with a separate model, then opened in Teach, AppleWorks GS and AppleWorks 3.0, where the formulas
+also recalculate; RTF was opened in LibreOffice, WordPerfect 4.2 read by
+libwpd. The test files were made for this (some RTF by LibreOffice), not by
+the DOS programs themselves. WordPerfect 2.1 for the IIgs opens the files
+made for it, and eight documents of its own disk were converted.
 
 ## Shared Folder
 

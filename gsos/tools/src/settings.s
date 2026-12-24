@@ -198,26 +198,6 @@ setdraw  phb
          jsr frame
          plb
          rtl
-* the frame of Settings and Card Info: controls, big icon, a line
-frame    pha
-         pha
-         TOOL $1C04             ; GetPort
-         TOOL $1010             ; DrawControls
-         lda pbank
-         pha
-         pea seticon
-         pea 0                  ; normal
-         pea 10                 ; x, y
-         pea 12
-         TOOL $0B12             ; DrawIcon
-         pea 126
-         pea 4
-         TOOL $3A04             ; MoveTo
-         pea 126
-         pea 166
-         TOOL $3C04             ; LineTo
-         rts
-
 * a ... button (20-23): a file for the box beside it (10-13); 24: a folder
 * for box 15, chosen by opening it and "saving" there: the last name goes
 setpick  cmp #24
@@ -304,33 +284,6 @@ getlet   sta stp
          pha
          TOOL $3B10             ; GetLETextByID
          rts
-* the value of control X: set to A / get into A
-setval   sta stp
-         stx sid
-         lda stp
-         pha
-         lda swin+2
-         pha
-         lda swin
-         pha
-         pea 0
-         lda sid
-         pha
-         TOOL $3C10             ; SetCtlValueByID
-         rts
-getval   stx sid
-         pha
-         lda swin+2
-         pha
-         lda swin
-         pha
-         pea 0
-         lda sid
-         pha
-         TOOL $3D10             ; GetCtlValueByID
-         pla
-         rts
-
 * radio button A on, the others of its three (41-43, 44-46, 47-49) off
 radio    sta rsel
          sec
@@ -1145,12 +1098,6 @@ nextln   cpx cflen
          cmp #10
          bne nextln
 :r       rts
-upc      cmp #'a'
-         bcc :r
-         cmp #'z'+1
-         bcs :r
-         and #$DF
-:r       rts
 * vtok: the first word of vbuf is the C string at X (any case)? C clear: yes
 vtok     lda vbuf
          and #$00FF
@@ -1240,7 +1187,6 @@ peq      lda: 0,x
          rts
 
 * ---- data ----
-swin     adrl 0
 swtpl    dw 0
 kmin     dw 0
 kmax     dw 0
@@ -1248,22 +1194,15 @@ shon     dw 0
 shl      dw 0
 shname   dw 11
          asc 'This.folder'
-hit      dw 0
 sedit    dw 0
-stp      dw 0
-sid      dw 0
 rsel     dw 0
 rfirst   dw 0
 sk       dw 0
 kk       dw 0
 kw0      dw 0
 kofs0    dw 0
-sdst     dw 0
 sdst0    dw 0
-cnt      dw 0
-tch      dw 0
 vl       dw 0
-num      dw 0
 t2       dw 0
 t3       dw 0
 ls2      dw 0

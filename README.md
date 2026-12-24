@@ -84,7 +84,10 @@ welcome: see [Help wanted](#help-wanted-tests-on-a-real-pc-transporter).
 - floppy images of 1.2M and 1.44M with the right drive type: `FORMAT`, and
   starting the PC from them; *1.2 and 1.44 MB Images* in the Tools;
 - a shared folder connected at start-up (`SHARE`, `PRODRIVE /S`, *Shared
-  Folder* in the Tools).
+  Folder* in the Tools);
+- *Convert Files* in the Tools (now 0.8 too): texts, spreadsheets and data
+  bases between DOS or Windows and the IIgs, with bold, italics and underline
+  (added on 24 December: a volume downloaded before has Tools 0.1).
 
 Corrected in 0.8:
 
@@ -129,7 +132,10 @@ Known limits on the real card:
 
 A GS/OS desktop application (`GST.TOOLS` in the `GST` folder) for
 the card: it makes and enlarges the PC's hard disks (below), changes the
-settings, chooses the shared folder and the 1.2/1.44 MB floppy images, shows what is in the IIgs and tests the
+settings, converts texts, spreadsheets and data bases between DOS and GS/OS
+(WordStar, RTF, WordPerfect, CSV, dBASE, Lotus 1-2-3; Teach, AppleWorks,
+AppleWorks GS), chooses
+the shared folder and the 1.2/1.44 MB floppy images, shows what is in the IIgs and tests the
 card's RAM. Its text is in
 the resource fork, so it can be translated (English and Italian). The
 volume also gets Finder icons (`ICONS/GST.ICONS`) for GS Transporter, the

@@ -8,6 +8,7 @@ LANG_=${1:-en}
 M=${MERLIN:-merlin32}
 P=${PREZ:-$(command -v prez.py || true)}
 [ -n "$P" ] || { echo "prez.py not found: PREZ=/path/to/prez.py ./build.sh"; exit 1; }
+python3 mkcvt.py src/cvtabs.s
 python3 mkseticon.py src/setico.s
 python3 mkcard.py art src/card.s
 ( cd src && $M . gst_link.s > l.log 2>&1; ! grep -q Error l.log || { grep Error l.log; exit 1; } )
