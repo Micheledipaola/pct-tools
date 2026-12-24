@@ -26,6 +26,8 @@ panel    stz pn_shr             ; with the Color Switch: Super Hi-Res
          stal CTLSET
          rep #$20
          plp
+         lda #0                 ; the Color Switch: the IIgs's picture
+         jsr cvput
          stz pn_edit
          stz pn_about
          stz pn_msg
@@ -63,6 +65,8 @@ panel    stz pn_shr             ; with the Color Switch: Super Hi-Res
          stal CTLCLR
          rep #$20
          plp
+         lda cvbit              ; and the PC's again
+         jsr cvput
          clc
          rts
 :q       sec                    ; quit PCT.GS

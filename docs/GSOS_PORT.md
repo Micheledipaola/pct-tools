@@ -423,6 +423,23 @@ costs about 30 ms. So text refreshes at full rate, while graphics use row
 checksums and a lower rate. This must be measured on real hardware early
 (phase 4).
 
+**Graphics, band by band** (24 December 2026, `gfxscan.s`). The first
+version read the 16 KB, compared them and drew the changes in three passes:
+at 2.8 MHz the Windows pointer was drawn again every 34 frames, up to 76
+(1.3 s) while the mouse moved. Now the screen is 25 bands of 8 lines, one
+for each pass of the main loop; each byte is read and compared in one step
+(unrolled code, the old copy's address patched in) and drawn at once if it
+changed. A band that changed and its two neighbours are looked at again on
+every other pass, so the pointer is followed. Same test, EmuBuddy at 2.8 MHz:
+the pointer moves every 2 to 6 frames and stops 2 to 6 frames after the
+card's own picture does.
+
+**The Color Switch** shows the card's picture while the CGA's video is on
+(`$CF2E` bit 3). GS Transporter keeps it on only with `VIDEO SWITCH`, and
+turns it off while the settings are open and when it quits, as AEPC does;
+before, the settings and then the Finder stayed hidden behind the PC's
+picture. With `VIDEO SHR` it is always off.
+
 ## Phases
 
 | # | What | Done when |

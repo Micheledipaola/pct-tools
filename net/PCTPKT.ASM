@@ -691,7 +691,8 @@ c_frame:
 .r:	ret
 
 ; AX:BX = frame, CX = length -> CF on error
-c_send:	call	mklin
+c_send:	call	c_out_fix
+	call	mklin
 	cmp	cx,60
 	jae	.l
 	mov	cx,60
@@ -735,7 +736,7 @@ c_poll:	mov	byte [npoll],16
 	cmp	al,0C4h
 	jne	.f
 	jcxz	.r
-	call	deliver
+	call	c_deliver
 	dec	byte [npoll]
 	jnz	.l
 .r:	ret
@@ -747,7 +748,7 @@ c_poll:	mov	byte [npoll],16
 	cmp	al,96h			; inbound LINK_FRAME event
 	jne	.pn
 	jcxz	.pn
-	call	deliver
+	call	c_deliver
 .pn:	dec	byte [npoll]
 	jnz	.push
 	ret
@@ -758,6 +759,200 @@ c_stop:	mov	al,42h			; LINK_CLOSE
 	call	c_out
 	call	c_out
 	ret
+
+; ---- the host's identity (CoGS Technical Reference, chapter 9) ----
+; On Wi-Fi the card and this PC send with the same MAC, so a stock DHCP
+; client is, to the router, the card itself: it gets the card's own address
+; and then hears nothing. So, inside DHCP messages only, the PC has a MAC of
+; its own (the same with bit 02h set in the first byte): in chaddr and in
+; the client identifier, with the broadcast flag; put back in the replies.
+; On both links the PC's address, seen in the ARP packets it sends, is
+; reported with LINK_IP: the card then passes on only what is for it.
+
+E_IP	equ	14			; offsets in the frame (20-byte IP header)
+E_UDP	equ	34
+E_BP	equ	42			; BOOTP: flags +10, chaddr +28,
+E_OPT	equ	E_BP+240		; options +240, after the magic cookie
+
+; before a frame goes out: AX:BX = frame, CX = length; may come back as a
+; changed copy in buf
+c_out_fix:
+	push	es
+	push	si
+	push	di
+	push	dx
+	mov	es,ax
+	cmp	cx,42
+	jb	.x
+	cmp	word [es:bx+12],0608h	; ARP
+	jne	.ip
+	mov	dx,[es:bx+28]		; the sender's address
+	mov	si,[es:bx+30]
+	mov	di,dx
+	or	di,si
+	jz	.x			; (0.0.0.0: a probe)
+	cmp	dx,[my_ip]
+	jne	.new
+	cmp	si,[my_ip+2]
+	je	.x
+.new:	mov	[my_ip],dx
+	mov	[my_ip+2],si
+	call	c_setip
+	jmp	.x
+.ip:	cmp	byte [c_wifi],0
+	je	.x
+	cmp	cx,E_OPT+1
+	jb	.x
+	cmp	cx,BUFSZ-10
+	ja	.x
+	cmp	word [es:bx+12],0008h	; IP, 20-byte header, UDP to port 67
+	jne	.x
+	cmp	byte [es:bx+E_IP],45h
+	jne	.x
+	cmp	byte [es:bx+E_IP+9],17
+	jne	.x
+	cmp	word [es:bx+E_UDP+2],4300h
+	jne	.x
+	push	ds			; a copy in buf
+	pop	es
+	mov	di,buf
+	mov	si,bx
+	mov	dx,cx
+	mov	ds,ax
+	rep	movsb
+	push	cs
+	pop	ds
+	mov	cx,dx
+	or	byte [buf+E_BP+10],80h	; answer with a broadcast
+	or	byte [buf+E_BP+28],02h	; chaddr
+	mov	di,buf			; the end of the frame
+	add	di,cx
+	mov	si,buf+E_OPT		; the options
+.o:	cmp	si,di
+	jae	.sum			; (no end mark: leave them)
+	mov	al,[si]
+	inc	si
+	test	al,al			; pad
+	jz	.o
+	cmp	al,0FFh
+	je	.add
+	mov	dl,[si]			; the option's length
+	xor	dh,dh
+	inc	si
+	cmp	al,61			; a client identifier with the MAC
+	jne	.sk
+	cmp	dx,7
+	jne	.sk
+	cmp	byte [si],1
+	jne	.sk
+	or	byte [si+1],02h
+	jmp	.sum
+.sk:	add	si,dx
+	jmp	.o
+.add:	dec	si			; none: add it at the end mark
+	mov	word [si],073Dh
+	mov	byte [si+2],1
+	mov	ax,[buf+E_BP+28]
+	mov	[si+3],ax
+	mov	ax,[buf+E_BP+30]
+	mov	[si+5],ax
+	mov	ax,[buf+E_BP+32]
+	mov	[si+7],ax
+	mov	byte [si+9],0FFh
+	add	si,10			; longer than the frame was?
+	sub	si,buf
+	cmp	si,cx
+	jbe	.sum
+	mov	cx,si
+	mov	ax,cx
+	sub	ax,E_IP
+	xchg	al,ah
+	mov	[buf+E_IP+2],ax		; IP total length
+	mov	ax,cx
+	sub	ax,E_UDP
+	xchg	al,ah
+	mov	[buf+E_UDP+4],ax	; UDP length
+.sum:	mov	word [buf+E_UDP+6],0	; no UDP checksum
+	push	cx
+	mov	word [buf+E_IP+10],0	; the IP header's checksum
+	mov	si,buf+E_IP
+	mov	cx,10
+	xor	dx,dx
+.c:	lodsw
+	add	dx,ax
+	adc	dx,0
+	loop	.c
+	not	dx
+	mov	[buf+E_IP+10],dx
+	pop	cx
+	mov	ax,cs
+	mov	bx,buf
+.x:	pop	dx
+	pop	di
+	pop	si
+	pop	es
+	ret
+
+; LINK_IP with my_ip (its reply, C3h, is skipped by the next c_poll)
+c_setip:
+	push	ax
+	push	cx
+	push	dx
+	push	si
+	mov	al,43h
+	call	c_out
+	mov	al,4
+	call	c_out
+	xor	al,al
+	call	c_out
+	mov	si,my_ip
+	mov	cx,4
+.b:	lodsb
+	call	c_out
+	loop	.b
+	pop	si
+	pop	dx
+	pop	cx
+	pop	ax
+	ret
+
+; a frame in buf, CX = length: DHCP answers get the real MAC back (those
+; for the card's own client are dropped), then deliver
+c_deliver:
+	cmp	byte [c_wifi],0
+	je	.go
+	cmp	cx,E_OPT
+	jb	.go
+	cmp	word [buf+12],0008h
+	jne	.go
+	cmp	byte [buf+E_IP],45h
+	jne	.go
+	cmp	byte [buf+E_IP+9],17
+	jne	.go
+	cmp	word [buf+E_UDP+2],4400h ; to port 68
+	jne	.go
+	cmp	byte [buf+E_BP],2
+	jne	.go
+	mov	ax,[buf+E_BP+30]
+	cmp	ax,[mac+2]
+	jne	.go
+	mov	ax,[buf+E_BP+32]
+	cmp	ax,[mac+4]
+	jne	.go
+	mov	ax,[buf+E_BP+28]
+	cmp	ax,[mac]
+	je	.drop
+	and	al,0FDh
+	cmp	ax,[mac]
+	jne	.go
+	mov	[buf+E_BP+28],al
+	mov	word [buf+E_UDP+6],0
+.go:	jmp	deliver
+.drop:	ret
+
+c_wifi	db	0
+	align	2
+my_ip	dw	0,0
 
 	align	2
 buf	times BUFSZ db 0
@@ -853,8 +1048,17 @@ init:	mov	dx,m_banner
 	mov	ah,2
 	int	21h
 	pop	dx
+	push	dx
 	call	puts
-	mov	dx,m_mac
+	pop	dx
+	cmp	dx,m_uth
+	je	.nl
+	mov	dx,m_wifi
+	cmp	byte [c_wifi],0
+	jne	.lk
+	mov	dx,m_wired
+.lk:	call	puts
+.nl:	mov	dx,m_mac
 	call	puts
 	mov	si,mac
 	mov	cx,6
@@ -952,9 +1156,25 @@ c_init:	mov	dx,C_SYNC		; the card's microcontroller works on its
 .sp:	mov	dx,C_STAT
 	in	al,dx
 	loop	.sp
-	; NETINFO for the MAC to send with
-	mov	al,08h
-	call	c_out
+	mov	byte [opens],5
+.open:	mov	al,80h			; bridge, poll mode
+	call	c_open
+	jc	.dead
+	test	al,al
+	jnz	.plain
+	mov	byte [c_pollm],1
+	jmp	.info
+.plain:	cmp	al,15			; BUSY: no free queue yet, again
+	jne	.old
+	dec	byte [opens]
+	jnz	.open
+.old:	xor	al,al			; older firmware: bridge, events
+	call	c_open
+	jc	.dead
+	test	al,al
+	jnz	.refused
+.info:	mov	al,08h			; NETINFO, after the open: the MAC to
+	call	c_out			; send with depends on the link in use
 	xor	al,al
 	call	c_out
 	call	c_out
@@ -966,26 +1186,16 @@ c_init:	mov	dx,C_SYNC		; the card's microcontroller works on its
 	dec	byte [tries]
 	jnz	.ni
 	jmp	.dead
-.nig:	cmp	byte [mac_set],0
-	jne	.open
+.nig:	cmp	word [buf+21],0A206h	; 06:A2:... = the wired port, where the
+	je	.wire			; PC has a MAC of its own
+	mov	byte [c_wifi],1
+.wire:	cmp	byte [mac_set],0
+	jne	.ok
 	mov	si,buf+21
 	mov	di,mac
 	mov	cx,6
 	rep	movsb
-.open:	mov	al,80h			; bridge, poll mode
-	call	c_open
-	jc	.dead
-	test	al,al
-	jnz	.plain
-	mov	byte [c_pollm],1
-	clc
-	ret
-.plain:	xor	al,al			; older firmware: bridge, events
-	call	c_open
-	jc	.dead
-	test	al,al
-	jnz	.refused
-	clc
+.ok:	clc
 	ret
 .dead:	mov	dx,m_cogsdead
 	stc
@@ -1120,9 +1330,10 @@ hex8:	push	ax
 slot	db	0
 mac_set	db	0
 tries	db	0
+opens	db	0
 c_sync	db	0
 
-m_banner db 'PCTPKT 1.0 - packet driver for the PC Transporter (Uthernet II / CoGS)',13,10
+m_banner db 'PCTPKT 1.1 - packet driver for the PC Transporter (Uthernet II / CoGS)',13,10
 	db	'(C) 2026 Michele Di Paola - MIT License - github.com/Micheledipaola/pct-tools',13,10,'$'
 m_usage	db	'Usage: PCTPKT [0x60..0x80] [/M:xx:xx:xx:xx:xx:xx]',13,10,'$'
 m_inuse	db	'A packet driver is already loaded at that interrupt.',13,10,'$'
@@ -1139,7 +1350,9 @@ m_cogsref db	'The CoGS card refused LINK_OPEN (link layer busy?).',13,10,'$'
 m_ok	db	'Packet driver loaded at INT 0x$'
 m_slot	db	', card in slot $'
 m_uth	db	': Uthernet II (W5100)',13,10,'$'
-m_cogs	db	': CoGS (link layer, poll mode)',13,10,'$'
-m_cogs2	db	': CoGS (link layer)',13,10,'$'
+m_cogs	db	': CoGS (link layer, poll mode)$'
+m_cogs2	db	': CoGS (link layer)$'
+m_wifi	db	', Wi-Fi',13,10,'$'
+m_wired	db	', wired',13,10,'$'
 m_mac	db	'MAC address $'
 m_crlf	db	13,10,'$'

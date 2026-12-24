@@ -244,7 +244,9 @@ mainloop         STEP $80
          plp
          jsr dpass
          brl mainloop
-:quit    jsr mbshut
+:quit    lda #0                 ; the Color Switch back to the IIgs
+         jsr cvput
+         jsr mbshut
          ldx #0
          stx fd_x
          jsr fdclose
@@ -1172,6 +1174,8 @@ cgawr    lda acc_port
          stal CRTCIDX
 :set     lda cga_m79
          sta cga_card
+         and #$F7               ; video on only for the Color Switch
+         ora cvbit
          stal CGAMODE
          rts
 
@@ -1252,6 +1256,8 @@ cga30    lda acc_val
          lda modereg,y
          sta cga_pcmode
          sta cga_card
+         and #$F7
+         ora cvbit
          stal CGAMODE
          lda #$30
          cpy #6
@@ -1896,16 +1902,18 @@ screenupd lda vid_shr           ; the picture on the Color Switch: the
 :dk         STEP $FF
 :sw      jsr shrinit
          inc shr_on
-:on      ldx tint_t             ; every tint_t (text) or tint_g ticks
-         lda smode
+:on      lda smode
          cmp #2
          bcc :ti
-         ldx tint_g
-:ti      stx ctmp
-         lda tnow
+         jsr scrmode            ; graphics: a band on every pass
+         lda smode
+         cmp #2
+         bcc :go
+         jmp gfxstep
+:ti      lda tnow               ; text: every tint_t ticks
          sec
          sbc tlast
-         cmp ctmp
+         cmp tint_t
          bcs :go
          rts
 :go      lda tnow
@@ -1920,9 +1928,7 @@ screenupd lda vid_shr           ; the picture on the Color Switch: the
          jsr cursor
          jsr drawtext
          jmp curdraw
-:gfx     lda #8192+8000
-         jsr scrread
-         jmp drawgfx
+:gfx     jmp gfxstep
 
 * the 32 KB block for the two copies (no bank crossing): dp 8 new, dp 12 old
 scralloc pha                    ; result: handle
@@ -1949,6 +1955,7 @@ scralloc pha                    ; result: handle
          clc
          adc #16384
          sta 12
+         jsr gpatch
 :r       rts
 
 shrinit  sep #$20
@@ -1981,7 +1988,32 @@ vidcalc  ldx #1
          bcc :s
          ldx #1
 :s       stx vid_shr
+         lda #$0008
+         cpx #0
+         beq :cv
+         lda #0
+:cv      sta cvbit
          rts
+* The Color Switch shows the card's picture while the CGA's video is on
+* (bit 3 of its mode), the IIgs's while it is off. So it is on only when
+* the PC's screen is wanted there: off with VIDEO SHR, while the settings
+* are open and after quitting (AEPC does the same: $3C82, $8524).
+* cvput: A = 0 off, 8 on
+cvput    sta cvtmp
+         php
+         sei
+         jsr claim
+         sep #$20
+         lda cga_card
+         beq :w                 ; no mode set yet
+         and #$F7
+         ora cvtmp
+:w       stal CGAMODE
+         rep #$20
+         plp
+         rts
+cvbit    dw 0
+cvtmp    dw 0
 * vidoff: back from Super Hi-Res to the text screen
 vidoff   stz shr_on
          sep #$20
@@ -2079,7 +2111,15 @@ modeset  ldx #0                 ; clear the screen
          lda #$FFFF
          sta curidx
          rts
-:gfx     lda #1
+:gfx     ldx #cga320            ; the table for the bytes: 4 pixels of
+         cmp #2                 ; 320 mode, 8 of 640 mode, or 2 composite
+         beq :gt                ; pixels
+         ldx #expw+512
+         cmp #3
+         beq :gt
+         ldx #compw
+:gt      stx gtab+1
+         lda #1
          sta gfull
          jmp gfxpal
 
@@ -2279,72 +2319,6 @@ mul      sta mtmp
          bra :l
 :r       rts
 
-* graphics: 200 lines of 80 bytes; even lines at 0, odd lines at 8192
-drawgfx  stz gy
-         stz shroff
-         stz gsrc               ; even lines from 0
-         lda #8192
-         sta gsrco              ; odd lines from 8192
-:line    ldy gsrc
-         lda gy
-         and #$0001
-         beq :e
-         ldy gsrco
-:e       lda #80
-         sta gcnt
-:px      lda [8],y
-         and #$00FF
-         sta gb
-         lda gfull
-         bne :chg
-         lda [12],y
-         and #$00FF
-         cmp gb
-         beq :skip
-:chg     sep #$20
-         lda gb
-         sta [12],y
-         rep #$20
-         lda gb
-         asl
-         tax
-         lda smode
-         cmp #3
-         beq :mono
-         bcs :comp
-         lda cga320,x           ; 4 pixels -> 2 bytes of 320 mode
-         bra :st
-:comp    lda compw,x            ; 2 composite pixels -> 2 bytes of 320
-         bra :st
-:mono    lda expw+512,x         ; 8 pixels -> 2 bytes of 640 mode
-:st      ldx shroff
-         stal SHR,x
-:skip    lda shroff             ; a line of 80 bytes fills 160 on screen
-         clc
-         adc #2
-         sta shroff
-         iny
-         dec gcnt
-         bne :px
-         lda gy
-         and #$0001
-         bne :o
-         sty gsrc
-         bra :n
-:o       sty gsrco
-:n       lda gy                 ; every 4 lines: the PC goes on
-         and #$0003
-         cmp #$0003
-         bne :n2
-         jsr idlepoll
-:n2      inc gy
-         lda gy
-         cmp #200
-         bcs *+5
-         jmp :line
-         stz gfull
-         rts
-
 * each line of the CGA's status port 3DA flips (bits 0 and 3), as AEPC
 * does, for programs that wait for the retrace
 cgaretrace php
@@ -2381,9 +2355,7 @@ cga_color dw 0
 cga_m79  dw 0
 crtc_idx dw 0
 gfull    dw 0
-gy       dw 0
 gsrc     dw 0
-gsrco    dw 0
 gcnt     dw 0
 gb       dw 0
 slen     dw 0
@@ -2406,6 +2378,7 @@ crow     dw 0
  put font.s
  put cga320.s
  put text16.s
+ put gfxscan.s
  put hw.s
  put ctabs.s
 

@@ -53,7 +53,13 @@ the slot from port `316h` and identifies the card:
   then opens the link layer in bridge mode with `LINK_OPEN $80` (poll mode,
   firmware 1.26 or later), or `LINK_OPEN 0` on older firmware. Frames go out
   with `LINK_FRAME $41`. They come in with `LINK_POLL $44`, gated by LINKQ
-  (register +4), or as `$96` events without poll mode.
+  (register +4), or as `$96` events without poll mode. Since version 1.1 it
+  follows the rules of the Technical Reference's chapter 9 (and the CoGS SDK
+  1.0): `NETINFO` after the open; on Wi-Fi, where the card and the PC share
+  one MAC, the DHCP messages carry a MAC of their own (bit `$02` set, in
+  `chaddr` and in option 61, broadcast flag on), so the router gives the PC
+  its own address and not the card's; the address seen in the PC's ARP
+  packets is reported with `LINK_IP`.
 - **Uthernet II**: W5100 reset, then auto-increment and indirect mode,
   SHAR, 8 KB of RX and TX for socket 0, and socket 0 in MACRAW with the MAC
   filter. The default MAC is `02:50:43:54:00:0s` (locally administered,
@@ -80,3 +86,7 @@ real CoGS (5 December 2026, under GS Transporter): the card is found (ID `A2`,
 STATUS `50`) but did not answer NETINFO. PCTPKT now waits for SYNC to
 move after the flush, as the reference says, before it sends a command;
 `COGSTEST.COM` shows each step.
+
+`test/cogs_sim.py` runs `PCTPKT.COM` on a simulated 8086 against a simulated
+card and router (DHCP, ARP, unicast; Wi-Fi, wired, firmware before 1.26).
+Version 1.1 passes; it has not run on a real card yet.

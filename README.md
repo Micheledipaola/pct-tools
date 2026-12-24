@@ -83,12 +83,13 @@ welcome: see [Help wanted](#help-wanted-tests-on-a-real-pc-transporter).
 
 Open problems on the real card:
 
-- **Windows draws windows and menus slowly.** At 2.8 MHz copying the PC's
-  16 KB screen to the Super Hi-Res screen takes about 0.3 s. Since 5
-  December the PC is served between pieces of the copy, which helped.
-- **The mouse** is still a little slow (double clicks now work). Since 10
-  December: two readings per Mouse Systems packet, slow moves no longer
-  doubled, and the InPort bus mouse; to be checked on the real card.
+- **Windows and its mouse are slow on Super Hi-Res.** Since 24 December the
+  screen is copied band by band and the bands that change are followed
+  closely: in the emulator at 2.8 MHz the pointer moves every 2 to 6 frames
+  instead of 34 to 76. To be checked on the real card.
+- **Color Switch** (`VIDEO SWITCH`): the settings, and the Finder after
+  quitting, were hidden behind the PC's picture. Fixed on 24 December; to
+  be checked on the real card.
 - **Alt in Windows**: fixed on 5 December 2026, to be checked on the real
   card. The scan codes now also go to port 60, where Windows's
   `KEYBOARD.DRV` reads them (AE's BIOS reads port 64), and Alt+F no longer
@@ -313,7 +314,7 @@ built to use them.
 | PRODRIVE | tested | tested (a file saved with EDIT opens in Teach) |
 | ETHER + PCTPKT with Uthernet II | tested under AEPC (DHCP, ping, HTTP) and GS Transporter (DHCP, ping) | not yet |
 | GS Transporter | phases 1-6 tested | MS-DOS and Windows 3.0 run (slot 6, AppleSqueezer, 2.8 MHz); EMS: 11 MB, EMSTEST and EMS4TEST all OK; coloured text and composite colours OK; drive D: OK |
-| PCTPKT with CoGS | written to the CoGS technical reference, not yet run | not yet |
+| PCTPKT with CoGS | version 1.1 follows the CoGS SDK 1.0; tested on a simulated card (`net/test/cogs_sim.py`) | not yet |
 
 Reports from real hardware are welcome.
 
