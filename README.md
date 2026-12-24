@@ -82,14 +82,14 @@ December): a real PC Transporter (slot 6) in a IIgs with an AppleSqueezer v1 (2.
 | Drive D: (`DISK2`) | |
 | EMS, 11 MB with `EMS AUTO` | `EMSTEST` 688 pages, 0 bad; `EMS4TEST` all OK. The page frame moved to `9000` (the card has no RAM at `A000`), and the page count now comes through ports 2AA-2AB (2AC-2AD read `FF`) |
 | Coloured text, composite colours (`COLTEST`) | as in the emulator |
-| Windows 3.0 | with the serial mouse or the InPort bus mouse |
+| Windows 3.0 | with the serial mouse or the InPort bus mouse; Alt opens the menus |
 | Color Switch (`VIDEO SWITCH`) | the settings panel comes and goes, and the Finder is back after quitting (0.7) |
 | FreeDOS, OpenGEM, `PCTMOUSE` | the C: disk of the 0.7 volume |
 | PC/GEOS | with the mouse; use it only with an accelerator on (below) |
 | Network on a CoGS, Wi-Fi | DHCP and ping, also with the volume itself on a CoGS network disk (PCTPKT 1.2) |
 
 Solved since the first run: the very slow mouse and redraw of Windows on
-Super Hi-Res, the settings and the Finder hidden behind the Color Switch's
+Super Hi-Res, Alt in Windows's menus, the settings and the Finder hidden behind the Color Switch's
 picture, `NET` stopping when the PC's disks are on the same CoGS.
 
 Known limits on the real card:
@@ -101,12 +101,9 @@ Known limits on the real card:
   more on a black screen.
 
 Changed, but not yet confirmed on the real card (reports welcome):
-
-- **A locked hard disk** (`MSDOSVOL` locked, or its volume write-protected)
-  used to make Windows stop. GS Transporter now says so at start-up and waits
-  for a key; DOS then reports "Write protect error".
-- **Alt in Windows**: Alt+F and the other menu keys (the scan codes now also
-  go to port 60, where Windows's `KEYBOARD.DRV` reads them).
+**a locked hard disk** (`MSDOSVOL` locked, or its volume write-protected)
+used to make Windows stop. GS Transporter now says so at start-up and waits
+for a key; DOS then reports "Write protect error".
 
 ## GS Transporter Tools
 
