@@ -82,14 +82,21 @@ files:
 %endrep
 FSIZE		equ	1 + 4 + 1 + PATHLEN
 
-; search contexts: stamp (0 = free), ProDOS path of the directory
+; search contexts: stamp (0 = free), ProDOS path of the directory, the
+; entry number left in the caller's search block, and how many entries before
+; it went away since (GS Transporter's folders have no holes: see srch_fix)
 srchs:
 %rep NSEARCH
 		dw	0
 		times PATHLEN db 0
+		dw	0, 0
 %endrep
-SSIZE		equ	2 + PATHLEN
+SLAST		equ	2 + PATHLEN
+SADJ		equ	SLAST + 2
+SSIZE		equ	SADJ + 2
 srch_stamp	dw	0
+sf_idx		dw	0		; srch_fix: the entry's number
+sf_old		dw	0		; srch_new: the number it had, 0FFFFh none
 
 ; scratch
 ppath		times PATHLEN+16 db 0	; ProDOS path being built
@@ -108,6 +115,8 @@ e_mdate		dw	0
 e_mtime		dw	0
 e_name		times 16 db 0		; ProDOS name, zero-terminated
 e_index		dw	0		; entry number in its directory
+E_SIZE		equ	$ - e_storage
+e_save		times E_SIZE db 0
 dosdate		dw	0
 dostime		dw	0
 scan_idx	dw	0		; entry number reached by scan
@@ -533,6 +542,119 @@ find_in:
 	ret
 .nf:	stc
 	ret
+
+; --------------------------------------------------------------------------
+; Searches under way, when their directory changes
+; --------------------------------------------------------------------------
+; Under GS Transporter an entry's number is its place in the folder: when a
+; file goes, those after it move up by one, and DEL *.TXT (find, delete, find
+; the next) would jump over every other file. A new one moves them down.
+; AEPC shows ProDOS's own directory blocks, where a deleted entry leaves its
+; place empty: nothing to do there.
+
+; Entry AX of the directory at SI is gone (DX = 1) or new (DX = -1).
+; Keeps SI.
+srch_fix:
+	mov	[sf_idx], ax
+	mov	bx, srchs
+	mov	cx, NSEARCH
+.l:	call	srch_same
+	jne	.n
+	mov	ax, [bx+SLAST]
+	sub	ax, [bx+SADJ]		; the next entry it will look at
+	cmp	[sf_idx], ax
+	jae	.n
+	add	[bx+SADJ], dx
+.n:	add	bx, SSIZE
+	loop	.l
+	ret
+
+; Is the context at BX in use, for the directory at SI? ZF = yes
+srch_same:
+	cmp	word [bx], 0
+	je	.no
+	push	si
+	lea	di, [bx+2]
+.c:	lodsb
+	cmp	al, [di]
+	jne	.r
+	inc	di
+	or	al, al
+	jnz	.c
+.r:	pop	si
+	ret
+.no:	or	bx, bx			; NZ
+	ret
+
+; Cut ppath before its last name: BX = the '/' made a 0
+cut_ppath:
+	mov	si, ppath
+cut_si:					; (the path at SI)
+.f:	lodsb
+	cmp	al, '/'
+	jne	.n
+	lea	bx, [si-1]
+.n:	or	al, al
+	jnz	.f
+	mov	byte [bx], 0
+	ret
+
+; The entry at ppath, number e_index, has been destroyed.
+srch_gone:
+	cmp	byte [pctgs], 0
+	je	.r
+	call	cut_ppath
+	push	bx
+	mov	si, ppath
+	mov	ax, [e_index]
+	mov	dx, 1
+	call	srch_fix
+	pop	bx
+	mov	byte [bx], '/'
+.r:	ret
+
+; The entry at ppath (comp = its name) has just been made; [sf_old] = the
+; number it had in that directory before. Its new number takes a scan, done
+; only when a search is under way there. Keeps e_*.
+srch_new:
+	cmp	byte [pctgs], 0
+	je	.r
+	call	cut_ppath
+	push	bx
+	mov	si, ppath
+	mov	bx, srchs
+	mov	cx, NSEARCH
+.l:	call	srch_same
+	je	.live
+	add	bx, SSIZE
+	loop	.l
+	jmp	short .out
+.live:	mov	si, e_storage
+	mov	di, e_save
+	mov	cx, E_SIZE
+	rep	movsb
+	mov	si, ppath
+	call	find_in
+	mov	ax, 0FFFFh		; not found: beyond every search
+	jc	.nf
+	mov	ax, [e_index]
+.nf:	cmp	ax, [sf_old]
+	je	.same			; in its old place
+	push	ax
+	mov	si, ppath
+	mov	ax, [sf_old]
+	mov	dx, 1
+	call	srch_fix
+	pop	ax
+	mov	dx, -1
+	call	srch_fix
+.same:	mov	si, e_save
+	mov	di, e_storage
+	mov	cx, E_SIZE
+	rep	movsb
+.out:	pop	bx
+	mov	byte [bx], '/'
+.r:	ret
 
 ; ProDOS date/time of e_mdate/e_mtime -> dosdate/dostime
 cvt_date:
@@ -1102,9 +1224,9 @@ f_rmdir:
 	call	putpath
 	call	aecall
 	or	al, al
-	jz	.ok
+	jnz	.den
+	jmp	srch_gone
 .den:	jmp	f_denied
-.ok:	ret
 
 ; MD (PCT.GS): CREATE with type $0F makes a ProDOS folder
 f_mkdir:
@@ -1130,7 +1252,8 @@ f_mkdir:
 	call	aecall
 	or	al, al
 	jnz	.den
-	ret
+	mov	word [sf_old], 0FFFFh
+	jmp	srch_new
 .nf:	mov	ax, 3
 	jmp	fail
 .den:	jmp	f_denied
@@ -1150,6 +1273,8 @@ f_rename:
 	jnz	.den			; not the root
 	push	cs
 	pop	es
+	mov	ax, [e_index]
+	mov	[.old], ax
 	mov	si, ppath		; the old path
 	mov	di, scratch
 	mov	cx, PATHLEN
@@ -1178,7 +1303,29 @@ f_rename:
 	call	aecall
 	or	al, al
 	jnz	.den
-	ret
+	mov	si, scratch		; from one directory to another?
+	call	cut_si
+	call	cut_ppath
+	push	bx
+	mov	si, scratch
+	mov	di, ppath
+.cmp:	lodsb
+	cmp	al, [di]
+	jne	.cd
+	inc	di
+	or	al, al
+	jnz	.cmp
+.cd:	pop	bx
+	mov	byte [bx], '/'
+	mov	ax, [.old]
+	je	.one			; (the flags are still the comparison's)
+	mov	si, scratch		; gone from the first,
+	mov	dx, 1
+	call	srch_fix
+	mov	ax, 0FFFFh		; new in the second
+.one:	mov	[sf_old], ax
+	jmp	srch_new
+.old	dw	0
 .nf:	mov	ax, 2
 	jmp	fail
 .nf3:	mov	ax, 3
@@ -1570,6 +1717,10 @@ f_delete:
 	call	putpath
 	call	aecall
 	push	ax
+	or	al, al
+	jnz	.notgone
+	call	srch_gone
+.notgone:
 	mov	si, scratch
 	mov	di, ppath
 	mov	cx, PATHLEN
@@ -1675,12 +1826,15 @@ do_create:
 	rep	movsb
 	pop	si
 	call	append_si
+	mov	word [sf_old], 0FFFFh
 	jmp	short .make
 .exists:
 	or	dx, dx
 	jnz	.den
 	cmp	byte [e_type], 0Fh
 	je	.den
+	mov	ax, [e_index]
+	mov	[sf_old], ax
 	call	ae_close
 	mov	byte [blk], 0C1h
 	mov	di, 1
@@ -1744,6 +1898,7 @@ do_create:
 	mov	word [e_eof], 0
 	mov	word [e_eof+2], 0
 	mov	byte [e_access], 0E3h
+	call	srch_new
 	xor	al, al
 	ret
 .den:	mov	al, 5
@@ -1882,6 +2037,9 @@ f_ffirst:
 	mov	si, ppath
 	mov	cx, PATHLEN
 	rep	movsb
+	xor	ax, ax			; SLAST, SADJ
+	stosw
+	stosw
 	; the search block in the DTA
 	push	ds
 	lds	si, [sda]
@@ -1929,6 +2087,7 @@ f_fnext:
 	mov	ax, [es:di+11h]		; stamp
 	cmp	ax, [si]
 	jne	.none
+	mov	[.ctx], si
 	add	si, 2
 	; template and attributes
 	push	si
@@ -1948,13 +2107,15 @@ f_fnext:
 	mov	es, [.blks]
 	mov	di, [.blk]
 	mov	ax, [es:di+0Dh]
+	mov	bx, [.ctx]
+	sub	ax, [bx+SADJ]
 	mov	[want_idx], ax
 	push	cs
 	pop	es
 	call	dir_open
 	jc	.none
 .l:	call	dir_next
-	jc	.none
+	jc	.last
 	mov	ax, [e_index]
 	cmp	ax, [want_idx]
 	jb	.l
@@ -2000,9 +2161,14 @@ f_fnext:
 	mov	ax, [e_index]
 	inc	ax
 	mov	[es:di+0Dh], ax
+	mov	bx, [.ctx]
+	mov	[bx+SLAST], ax
+	mov	word [bx+SADJ], 0
 	push	cs
 	pop	es
 	ret
+.last:	mov	bx, [.ctx]		; this search is over
+	mov	word [bx], 0
 .none:
 	push	cs
 	pop	es
@@ -2013,6 +2179,7 @@ f_fnext:
 .nf:	jmp	fail
 .blk	dw	0
 .blks	dw	0
+.ctx	dw	0
 
 		times 512 dw 0
 stacktop:
@@ -2317,7 +2484,7 @@ die:
 	mov	ax, 4C01h
 	int	21h
 
-banner	db	'PRODRIVE 1.2 - a ProDOS directory as a DOS drive, for the PC Transporter', 13, 10
+banner	db	'PRODRIVE 1.3 - a ProDOS directory as a DOS drive, for the PC Transporter', 13, 10
 	db	'(C) 2026 Michele Di Paola - MIT License - github.com/Micheledipaola/pct-tools', 13, 10, '$'
 about	db	13, 10
 	db	'PRODRIVE gives MS-DOS a drive letter for a ProDOS directory on the Apple', 13, 10

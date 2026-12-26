@@ -41,6 +41,11 @@ then also does:
   (a 0-byte write), through SET_MARK and SET_EOF — for binary files;
   TXT files are still converted, so they are read and written in order.
 
+Since version 1.3 deleting, renaming or making files while a search is under
+way there (`DEL *.TXT`, `REN *.TXT *.BAK`) no longer makes the search jump
+over files: GS Transporter's folders have no empty places, so the entries
+after a deleted one move up.
+
 `RANDTEST.ASM` is the test for this: it writes, seeks back, overwrites,
 reads back and cuts a file on the drive.
 

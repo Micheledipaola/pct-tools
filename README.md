@@ -90,6 +90,17 @@ welcome: see [Help wanted](#help-wanted-tests-on-a-real-pc-transporter).
   (added on 24 December: a volume downloaded before has Tools 0.1;
   the one of 26 December has wider windows, nothing else is new).
 
+Corrected after 0.8 (tried in EmuBuddy only; in the volume below, whose
+`/BUILD` is later than `20261226-1024`; on a volume you already have, replace
+`SYSTEM/START` and `GST/GS.TRANSPORTER` with the new `GS.TRANSPORTER`, and
+`PRODRIVE.COM` on D: with the new one):
+
+- shared folders on HFS: copying over a file with a long name deleted it, the
+  DOS names of long names changed when files were added, names with a `/`
+  could not be opened;
+- PRODRIVE 1.3: `DEL *.TXT` on the shared folder left every other file, on
+  ProDOS too.
+
 Corrected in 0.8:
 
 - PRODRIVE 1.2 writes from FreeDOS ("disc full" before);
@@ -243,7 +254,8 @@ C: (step 2).
    `prodrive /s` in `AUTOEXEC.BAT` (the `SHARE` line of `GST.CONFIG`, or
    *Exchange, Shared Folder* in GS Transporter Tools). By hand:
    `prodrive /GS.TRANSPORTER/SHARED E:` (any GS/OS folder or
-   volume works the same way). Then `dir e:`. Files saved there from DOS
+   volume works the same way; HFS needs `HFS.FST` in `System/FSTs`). Names
+   DOS cannot have are shown like `LET~RT9S.TXT`. Then `dir e:`. Files saved there from DOS
    are files of that GS/OS folder; text files are converted both ways
    (tested on a real card: a file saved with EDIT opens in Teach).
 4. **EMS**: `edit c:\config.sys`, add the line `DEVICE=D:\PCTEMS.SYS`

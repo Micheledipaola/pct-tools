@@ -143,11 +143,19 @@ SET/GET_PREFIX, OPEN, READ, WRITE, CLOSE, and `$AE` quits GS Transporter. A fold
 is opened as ProDOS directory blocks built from `GetDirEntry` (13 entries
 of 39 bytes per 512-byte block), so PRODRIVE lists any FST's folders the
 same way. A name that is not a valid ProDOS name (longer than 15
-characters, spaces, other symbols, as on HFS) is shown as `NAME~n.EXT`
-(`n` = its place in the folder, base 36, at most 8.3) and mapped back to
-the real name when it comes back in a path. Tested in EmuBuddy on a ProDOS
-volume: `DIR`, `COPY` both ways, `TYPE`, `DEL`, free space. The system disk
-used for the tests has no HFS FST, so HFS is not tested yet.
+characters, spaces, other symbols, as on HFS) is shown as `NAM~hhhh.EXT`
+and mapped back to the real name when it comes back in a path. `hhhh` (base
+36) is made from the whole name, so a file keeps its DOS name whatever
+happens to the others. (Up to 0.8 it was the file's place in the folder,
+which on HFS changes with every new file.) If two names ever get the same
+`hhhh`, neither can be opened, rather than the wrong one. Replacing such a
+file from DOS keeps its long name. A volume of more than 32 MB shows as
+32 MB, with at most that much free: PRODRIVE's block has 16 bits for it.
+Tested in EmuBuddy on ProDOS and HFS volumes (10 and 100 MB, with System
+6.0.1's `HFS.FST`): `DIR`, `CD`, `TYPE`, `COPY` both ways and over a file,
+`DEL` and `REN` with wildcards, `MD`, `RD`, free space, writing in the middle
+of a file. Not yet tried on a real card. HFS needs `HFS.FST` in
+`System/FSTs`, which the System Disk alone does not have.
 
 **GS Transporter's own mailbox commands (7.4)**: besides AEPC's set, GS Transporter answers
 
@@ -513,7 +521,7 @@ screen), so disk writes were flushed only on quitting; it now always runs.
 | 3 | Disk service through GS/OS | MS-DOS boots from `MSDOSVOL` — **done** (stops at the first key press) |
 | 4 | Screen (SHR) and keyboard | DOS is usable on the IIgs screen alone, no Color Switch — **done** (all CGA modes) |
 | 5 | Timer, clock, speaker, mouse; `BindInt` | Windows 3.0 runs with the mouse; `DATE` is right — **done** |
-| 6 | Shared folders served by GS/OS FSTs; Ether pass-through for networking | PRODRIVE on any GS/OS volume; mTCP works — **done** (HFS not tested yet) |
+| 6 | Shared folders served by GS/OS FSTs; Ether pass-through for networking | PRODRIVE on any GS/OS volume; mTCP works — **done** |
 | 7 | Beyond AEPC, one step at a time (below) | each step tested on its own |
 
 ### Phase 7 steps
@@ -532,7 +540,7 @@ screen), so disk writes were flushed only on quitting; it now always runs.
 | 7.8 | A video card of its own for the PC: EGA/VGA is not possible (the card traps ports, not memory writes; VGA needs 64 KB at `A000`, where the BIOS and EMS's frame are). Hercules (720 × 348 mono, 32 KB at `B000`) and MDA text are, if the V30 has RAM at `B0000-B7FFF`: MAME's notes say the 768 KB span `0-BFFFF`, but its code treats the `B` segment as the CGA's 16 KB mirrored. Waiting for the DEBUG test in the README on a real card | waiting |
 | 7.9 | Sound on the Ensoniq: the PC speaker as a real tone (PIT channel 2), an AdLib card | **done** in EmuBuddy, not yet tried on a real card |
 | 7.10 | The PC in a desktop window (NDA), next to the Finder | |
-| 7.11 | HFS test of the shared folders (with HFS.FST) | |
+| 7.11 | HFS test of the shared folders (with HFS.FST) | **done** in EmuBuddy, not yet tried on a real card |
 | 7.12 | Physical floppy drives on the card's own MFM controller (a SWIM in ISM mode, `$CF20-$CF27`; AEPC drives it at `$52E3-$632E`): TransDrive 5.25" (360K), TransDrive 3.5" and the Apple 3.5 Drive (720K), plugged into the card's DB19. First an ISM with a drive in EmuBuddy (MAME's swim1 as the reference), then tests on real hardware | |
 | 7.13 | 1.2M and 1.44M floppy types for images: AE's BIOS routine replaced in memory (AEPCBIOS itself is not changed or shipped). Not for physical drives: the card's controller is double density only | **done** in EmuBuddy, not yet tried on a real card |
 

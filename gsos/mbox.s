@@ -17,8 +17,11 @@
 * Paths are C strings. A directory is opened as ProDOS directory blocks
 * made from GetDirEntry, so PRODRIVE lists HFS folders too. A name that
 * is not a valid ProDOS name (longer than 15, spaces, ...) is shown as
-* NAME~n.EXT (n = its place in the folder, base 36) and found again by
-* that name.
+* NAM~hhhh.EXT and found again by that name. hhhh comes from the whole name
+* (synth), not from its place in the folder: HFS keeps its folders in
+* alphabetical order, so places change with every new file. Two names with
+* the same hhhh (very rare) are refused, never taken one for the other.
+* GS/OS gets the paths with ':' between names: an HFS name may have a '/'.
 
 MBP      = $20                  ; dp: long pointer to the data being copied
 MBD      = $24                  ; dp: long pointer to the directory image
@@ -178,7 +181,21 @@ mbdestroy ldx #1
          GSOS $2002;dsp         ; DestroyGS
          bcc *+5
          jmp mberr
-         rts
+* PRODRIVE replaces a file with DESTROY and CREATE of the same path: a
+* made-up name is kept with the real one, for the CREATE (mapcomp)
+         stz ds_comp
+         lda mp_map
+         cmp mp_comp
+         bne :r
+         sta ds_comp
+         ldx #0
+:c       lda mb_path,x
+         sta ds_path,x
+         inx
+         inx
+         cpx #258
+         bcc :c
+:r       rts
 
 mbinfo   ldx #1
          jsr mkpath
@@ -198,7 +215,15 @@ mbinfo   ldx #1
          bne :w
          jsr volfind
          bcs :w
-         lda vl_total
+         lda vl_total+2         ; more than 65535 blocks (HFS): 65535, and
+         beq :t                 ; as many free as there are, up to that
+         lda #$FFFF
+         sta vl_total
+:t       lda vl_free+2
+         beq :fr
+         lda #$FFFF
+         sta vl_free
+:fr      lda vl_total
          sta mbuf+2
          sec
          sbc vl_free
@@ -266,7 +291,7 @@ mbsetpfx ldx #1
          inx
          cpx #120
          bcc :c
-:d       lda #'/'
+:d       lda #':'
          sta mb_pfx+2,x
          inx
          rep #$20
@@ -278,7 +303,10 @@ mbgetpfx ldx #0
 :c       cpx mb_pfx
          bcs :d
          lda mb_pfx+2,x
-         sta mbuf+1,x
+         cmp #':'               ; the PC's separator is '/'
+         bne :p
+         lda #'/'
+:p       sta mbuf+1,x
          inx
          bra :c
 :d       lda #0
@@ -725,10 +753,12 @@ mbonline ldx #0
 
 * ---- paths ----
 * the C string at mbuf+X -> mb_path (GS/OS string), relative to the
-* prefix unless it starts with '/'; NAME~n components mapped back to
+* prefix unless it starts with '/'; NAM~hhhh components mapped back to
 * the real names. C set with A = error.
 mkpath   sep #$20
          mx %10
+         ldy #$FFFF
+         sty mp_map             ; no component mapped yet
          ldy #0
          stz mp_tilde
          lda mbuf,x
@@ -751,7 +781,7 @@ mkpath   sep #$20
          beq :sep
          cmp #'~'
          bne :st
-         inc mp_tilde
+         sta mp_tilde
 :st      sta mb_path+2,y
          inx
          iny
@@ -764,7 +794,7 @@ mkpath   sep #$20
          mx %10
 :sep     jsr :fix
          bcs :err
-         lda #'/'
+         lda #':'
          sta mb_path+2,y
          iny
          inx
@@ -801,9 +831,15 @@ mkpath   sep #$20
          mx %00
 
 * mb_path[mp_comp..mp_end) is a made-up name: look for the entry of the
-* parent folder that gets that name and put its real name there.
+* parent folder that gets that name and put its real name there. The whole
+* folder is read: two entries with that name are an error, not the first.
 * C set with A = error; mp_end = the new end.
-mapcomp  lda mp_comp            ; parent = mb_path up to the '/'
+mapcomp  stz mp_real
+         lda mp_end
+         sec
+         sbc mp_comp
+         sta mp_clen
+         lda mp_comp            ; parent = mb_path up to the separator
          dec
          bne *+5                ; the volume list: nothing to map
          jmp :nf
@@ -826,53 +862,110 @@ mapcomp  lda mp_comp            ; parent = mb_path up to the '/'
          sta gde_base
          sta gde_disp
          GSOS $201C;gdep        ; GetDirEntryGS
-         bcs :nfc
+         bcs :eod
          jsr synth
-         lda mp_end             ; same length?
-         sec
-         sbc mp_comp
-         sta mp_clen
-         lda mb_syn
-         and #$00FF
-         cmp mp_clen
+         jsr syncmp
          bne :next
-         ldx mp_comp
-         ldy #0
+         lda mp_real
+         bne :dup
+         ldx #0                 ; found: its real name -> mp_real
+:s       lda gd_len,x
+         sta mp_real,x
+         inx
+         inx
+         cpx #258
+         bcc :s
+         bra :next
+:dup     GSOS $2014;mclp
+         brl :nf
+:eod     GSOS $2014;mclp        ; CloseGS
+         lda mp_real
+         bne :put
+* not there: a CREATE of what was just destroyed gets its real name back
+         lda mb_cmd
+         cmp #$C0
+         bne :nf
+         lda ds_comp
+         beq :nf
+         cmp mp_comp
+         bne :nf
+         tax                    ; the same folder?
          sep #$20
-:cmp     lda mb_path+2,x
-         jsr upper
-         cmp mb_syn+1,y
-         bne :ne
+:sf      dex
+         lda ds_path+2,x
+         cmp mb_path+2,x
+         bne :nf8
+         cpx #0
+         bne :sf
+         ldx ds_comp            ; the real name -> gd_txt, mp_real
+         ldy #0
+:g       cpx ds_path
+         bcs :gd
+         lda ds_path+2,x
+         sta gd_txt,y
+         sta mp_real+2,y
          inx
          iny
-         cpy mp_clen
-         bcc :cmp
-         rep #$20
-         ldx mp_comp            ; found: the real name in its place
+         bra :g
+:gd      rep #$20
+         sty gd_len
+         sty mp_real
+         jsr synth
+         jsr syncmp
+         bne :nf
+:put     ldx mp_comp            ; the real name in its place
          ldy #0
          sep #$20
-:rn      cpy gd_len
+:rn      cpy mp_real
          bcs :rd
-         lda gd_txt,y
+         lda mp_real+2,y
          sta mb_path+2,x
          inx
          iny
          cpx #250
          bcc :rn
+         rep #$20               ; too long
+         lda #$40
+         sec
+         rts
 :rd      rep #$20
          stx mp_end
-         GSOS $2014;mclp        ; CloseGS
+         lda mp_comp
+         sta mp_map
          clc
          rts
-:ne      rep #$20
-         bra :next
-:nfc     GSOS $2014;mclp
+:nf8     rep #$20
 :nf      lda #$46               ; file not found
          sec
          rts
 
+* is mb_syn the name at mb_path[mp_comp], mp_clen long? Z set: yes
+syncmp   lda mb_syn
+         and #$00FF
+         cmp mp_clen
+         bne :r
+         ldx mp_comp
+         ldy #0
+         sep #$20
+:c       lda mb_path+2,x
+         jsr upper
+         cmp mb_syn+1,y
+         bne :n
+         inx
+         iny
+         cpy mp_clen
+         bcc :c
+         rep #$20
+         lda #0
+         rts
+:n       rep #$20
+         lda #1
+:r       rts
+
 * the name an entry gets: gd_txt as it is if it is a valid ProDOS name,
-* else NAME~n.EXT (up to 8.3). -> mb_syn (length byte, then the name)
+* else NAM~hhhh.EXT: up to 3 letters or digits of it, 4 base-36 digits of
+* two hashes of all of it (capitals and small letters alike), the extension.
+* -> mb_syn (length byte, then the name)
 synth    sep #$20
          mx %10
          ldx gd_len
@@ -916,33 +1009,60 @@ synth    sep #$20
          bne :hx
          ldx gd_len
 :hx      stx sy_bend
-         rep #$20               ; the tag: ~ and the place in base 36
-         mx %00
-         lda gde_entry
+         stz sy_h1              ; the hashes: h1 = h1 * 33 + c,
+         stz sy_h1+1            ; h2 = (h2 rol 3 eor c) + h1
+         stz sy_h2
+         stz sy_h2+1
+         stz sy_ch+1
          ldx #0
-:div     cmp #36
-         bcc :dv
-         sbc #36
+:h       cpx gd_len
+         bcs :hd
+         lda gd_txt,x
+         jsr upper
+         sta sy_ch
+         rep #$20
+         mx %00
+         lda sy_h1
+         asl
+         asl
+         asl
+         asl
+         asl
+         clc
+         adc sy_h1
+         clc
+         adc sy_ch
+         sta sy_h1
+         lda sy_h2
+         asl
+         adc #0
+         asl
+         adc #0
+         asl
+         adc #0
+         eor sy_ch
+         clc
+         adc sy_h1
+         sta sy_h2
+         sep #$20
+         mx %10
          inx
-         bra :div
-:dv      jsr dig36
-         sta sy_c2
-         txa
-         jsr dig36
-         sta sy_c1
-         ldx #5                 ; base: 8 - tag length
-         lda gde_entry
-         cmp #36
-         bcs :bm
-         ldx #6
-:bm      stx sy_bmax
+         bra :h
+:hd      rep #$20
+         mx %00
+         lda sy_h1
+         ldy #0
+         jsr dig2
+         lda sy_h2
+         ldy #2
+         jsr dig2
          sep #$20
          mx %10
          ldy #0
          ldx #0
 :b       cpy sy_bend
          bcs :bd
-         cpx sy_bmax
+         cpx #3
          bcs :bd
          lda gd_txt,y
          jsr upper
@@ -960,17 +1080,13 @@ synth    sep #$20
 :t       lda #'~'
          sta mb_syn+1,x
          inx
-         lda gde_entry+1
-         bne :t2
-         lda gde_entry
-         cmp #36
+         ldy #0
+:t1      lda sy_c,y
+         sta mb_syn+1,x
+         inx
+         iny
+         cpy #4
          bcc :t1
-:t2      lda sy_c1
-         sta mb_syn+1,x
-         inx
-:t1      lda sy_c2
-         sta mb_syn+1,x
-         inx
          ldy sy_dot             ; the extension, up to 3 characters
          beq :fin
          stx sy_out
@@ -1000,6 +1116,28 @@ synth    sep #$20
          sta mb_syn
          rep #$20
          mx %00
+         rts
+
+* A (mod 1296) -> two base-36 digits at sy_c+Y
+dig2     cmp #1296
+         bcc :k
+         sbc #1296
+         bra dig2
+:k       ldx #0
+:d       cmp #36
+         bcc :v
+         sbc #36
+         inx
+         bra :d
+:v       jsr dig36
+         sep #$20
+         sta sy_c+1,y
+         rep #$20
+         txa
+         jsr dig36
+         sep #$20
+         sta sy_c,y
+         rep #$20
          rts
 
 dig36    cmp #10
@@ -1310,6 +1448,8 @@ mp_tilde dw 0
 mp_comp  dw 0
 mp_end   dw 0
 mp_clen  dw 0
+mp_map   dw 0                   ; the last component mapped (its mp_comp)
+ds_comp  dw 0                   ; what DESTROY took away: its component
 rw_rd    dw 0
 rw_left  adrl 0
 rw_pc    adrl 0
@@ -1324,11 +1464,12 @@ ol_len   dw 0
 ol_u     dw 0
 sy_dot   dw 0
 sy_bend  dw 0
-sy_bmax  dw 0
 sy_out   dw 0
 sy_ecnt  dw 0
-sy_c1    dw 0
-sy_c2    dw 0
+sy_h1    dw 0
+sy_h2    dw 0
+sy_ch    dw 0
+sy_c     ds 4
 sy_blocks dw 0
 sy_cap   dw 0
 sy_off   dw 0
@@ -1422,5 +1563,9 @@ mb_pfx   dw 0
 mp_par   dw 0
          ds 256
 mb_path  dw 0
+         ds 256
+mp_real  dw 0
+         ds 256
+ds_path  dw 0
          ds 256
 mbuf     ds 300
