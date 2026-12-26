@@ -1,6 +1,6 @@
 * GS Transporter Tools - Card > Settings...: GST.CONFIG in a window like a
 * Control Panel: the GS Transporter icon on the left, the settings on the
-* right (window and controls: rWindParam1 1 in res/gst.prez).
+* right (window and controls: rWindParam1 1 in res/gst.py).
 * Only the settings that were changed are rewritten: every other line of
 * GST.CONFIG, comments too, stays as it was.
 

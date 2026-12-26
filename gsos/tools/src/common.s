@@ -128,7 +128,7 @@ frame    pha
          pea 4
          TOOL $3A04             ; MoveTo
          pea 126
-         pea 166
+         pea 170
          TOOL $3C04             ; LineTo
          rts
 

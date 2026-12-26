@@ -50,9 +50,7 @@ none, *Save* makes one beside the program. *Save* rewrites only the
 settings that were changed: every other line, comments included, stays
 as it was; a setting with no line takes the place of its `#KEYWORD`
 comment, or goes at the end. The window is `rWindParam1 1` in
-`res/gst.prez` (edit lines, pop-ups and radio buttons are written out
-field by field there, as prez has no templates for them); the code is
-`src/settings.s`. `mkseticon.py` makes the icon at twice its size.
+`res/gst.py`; the code is `src/settings.s`. `mkseticon.py` makes the icon at twice its size.
 
 ## Convert Files
 
@@ -214,8 +212,14 @@ white).
 
 ## Building
 
-`./build.sh` needs Merlin32 and [prez](https://github.com/ksherlock/prez)
-by Kelvin Sherlock (a resource compiler in Python; not included here).
-`sortidx.py` sorts the resource index afterwards: the Resource Manager
-does not find resources in an unsorted index. `../../tools/prodos_addx.py`
-puts the two forks on a ProDOS volume as one extended file.
+`./build.sh` needs Merlin32 and Python 3, nothing else.
+
+`gsres.py` makes the resource fork from `res/gst.py`: menus, windows and
+their controls, alerts and texts, one line of Python for each. The IDs that
+the program does not use are chosen by it. It knows only the dozen types that
+the Tools have, and is free for other IIgs programs too (MIT):
+
+    python3 gsres.py DESCRIPTION.py OUT [ARGUMENT...]
+
+`../../tools/prodos_addx.py` puts the two forks on a ProDOS volume as one
+extended file.

@@ -16,7 +16,7 @@ TOOL     MAC
          jsl $E10000
          <<<
 
-* menu items (the same numbers as in res/gst.prez)
+* menu items (the same numbers as in res/gst.py)
 I_ABOUT  = $0100
 I_NEWLN  = $0101
 I_NEWDK  = $0102

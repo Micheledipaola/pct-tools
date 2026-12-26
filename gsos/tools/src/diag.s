@@ -1,7 +1,7 @@
 * GS Transporter Tools - Card > Card Info...: what GS Transporter will
 * find. The card and its slot, the network card of GST.CONFIG, AEPCBIOS,
 * the disks, the IIgs memory and system, and what each slot holds.
-* The window is rWindParam1 2 (res/gst.prez): its labels are controls, the
+* The window is rWindParam1 2 (res/gst.py): its labels are controls, the
 * values are worked out here first and drawn by diagdraw.
 
 DV       = 32                   ; a value: length byte + 31

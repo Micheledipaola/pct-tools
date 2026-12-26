@@ -87,7 +87,8 @@ welcome: see [Help wanted](#help-wanted-tests-on-a-real-pc-transporter).
   Folder* in the Tools);
 - *Convert Files* in the Tools (now 0.8 too): texts, spreadsheets and data
   bases between DOS or Windows and the IIgs, with bold, italics and underline
-  (added on 24 December: a volume downloaded before has Tools 0.1).
+  (added on 24 December: a volume downloaded before has Tools 0.1;
+  the one of 26 December has wider windows, nothing else is new).
 
 Corrected in 0.8:
 
