@@ -205,8 +205,8 @@ setpick  cmp #24
          lda #15
          sta sedit
          lda #$1006             ; "Open the folder to share, then Save"
-         ldx #shname
-         jsr putfile
+         ldx #$100B             ; "This.folder"
+         jsr putname
          bcc *+3
          rts
          ldx pathbuf+2
@@ -1192,8 +1192,6 @@ kmin     dw 0
 kmax     dw 0
 shon     dw 0
 shl      dw 0
-shname   dw 11
-         asc 'This.folder'
 sedit    dw 0
 rsel     dw 0
 rfirst   dw 0

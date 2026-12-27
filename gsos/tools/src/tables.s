@@ -2856,23 +2856,36 @@ dbwr     jsr tbsigns
          inx
          cpx stcols
          bcc :p
-         ldx #0                 ; the names: "Field 1"..., then row 0's
+         lda #$100D             ; the names: "Field 01"..., then row 0's
+         ldx #sub0
+         ldy #18
+         jsr getstr
+         sta cnt
+         ldx #0
          ldy #357
 :n       phx
-         lda #$6946
+         phy
+         ldx #0
+         sep #$20
+:nc      cpx cnt
+         bcs :nd
+         lda sub0,x
          sta cfbuf+1,y
-         lda #$6C65
-         sta cfbuf+3,y
-         lda #$2064
-         sta cfbuf+5,y
-         txa
+         inx
+         iny
+         bra :nc
+:nd      rep #$20
+         lda 3,s                ; the column
          inc
          phy
          jsr two
          ply
-         sta cfbuf+7,y
+         sta cfbuf+1,y
+         ply
+         lda cnt
+         inc
+         inc
          sep #$20
-         lda #8
          sta cfbuf,y
          rep #$20
          tya

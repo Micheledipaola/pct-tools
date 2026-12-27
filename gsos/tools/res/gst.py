@@ -1,6 +1,11 @@
 # GS Transporter Tools - resources: gsres.py res/gst.py OUT en|it
 import os, runpy
-S = runpy.run_path(os.path.join(os.path.dirname(__file__), 'strings_%s.py' % args[0]))['S']
+_here = os.path.dirname(__file__)
+_strings = lambda l: runpy.run_path(os.path.join(_here, 'strings_%s.py' % l))['S']
+S = _strings(args[0])
+_bad = runpy.run_path(os.path.join(_here, 'check.py'))['check'](S, _strings('en'))
+if _bad:
+	raise Error('strings_%s.py:\n  ' % args[0] + '\n  '.join(_bad))
 
 tool_startup(0x4080,         # 640 mode, QuickDraw II fast port aware
 	(3, 0x0100),    # Misc Tools
@@ -174,3 +179,11 @@ alert(16, S['a_nocard'])
 for i, k in enumerate(['t_title', 't_pass', 't_write', 't_check', 't_addr', 't_found',
 		't_bad', 't_good', 't_errs', 't_testing', 't_esc', 't_end', 't_nomap']):
 	string(0x1120 + i, S[k])
+
+# ---- texts that the program puts together, or writes in files ----
+for i, k in enumerate(['f_new', 'f_big', 'f_folder', 'x_boot', 'x_field']):
+	string(0x1009 + i, S[k])
+for i, k in enumerate(['u_kb', 'u_mb', 'u_sep']):
+	string(0x1131 + i, S[k])
+for i, t in enumerate(S['v_cvkinds']):
+	string(0x1141 + i, t)

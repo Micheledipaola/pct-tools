@@ -39,7 +39,7 @@ S = {
  's_cvcp':      "850 e 437 si somigliano e non sempre si distinguono: se\rcornici o simboli escono sbagliati, prova l'altra.",
  'b_cvgo':      "Converti...",
  'p_cvin':      "Il file da convertire:",
- 'p_cvout':     "Registra il nuovo file come:",
+ 'p_cvout':     "Registra il file come:",
  'a_cverr':     "72|Non sono riuscito a convertire il file: errore GS/OS $*0. Non ho lasciato niente a meta'.|^#0",
  'a_cvbin':     "72|Non sembra un testo ne' una tabella: non posso convertirlo.|^#0",
  'a_cvbad':     "72|Non e' un testo di AppleWorks.|^#0",
@@ -68,9 +68,9 @@ S = {
  'a_notyet':    "73|Questa funzione non e' ancora pronta: arrivera' in una prossima versione.|^#0",
 
  'i_enlarge':   "Ingrandisci disco...",
- 'p_new':       "Salva il nuovo disco rigido del PC come:",
+ 'p_new':       "Registra il disco come:",
  'p_old':       "Il disco rigido del PC da ingrandire:",
- 'p_big':       "Salva il disco ingrandito come:",
+ 'p_big':       "Registra il disco come:",
  'a_newsize':   "84|Quanto deve essere grande il nuovo disco rigido del PC?\r\r"
                 "Oltre 16 MB sono due file: il nome che scegli e lo stesso con .2 in fondo.|16 MB|^32 MB|Annulla",
  'a_ensize':    "94|*0: *1 MB, *2 MB occupati. Ne faccio una copia piu' grande?\r\r"
@@ -154,4 +154,18 @@ S = {
  't_nomap':     "(mappa dei chip non disponibile)",
  'l_vid':       'Schermo PC:',
  'v_items':     ['Super Hi-Res', 'Color Switch', 'Auto'],
+ # Testi che il programma compone, o scrive nei file
+ 'u_kb':        " KB",
+ 'u_mb':        " MB",
+ 'u_sep':       ", ",
+ # Nomi proposti quando si salva (f_big e f_new: 13 caratteri)
+ 'f_new':       "MSDOSVOL3",
+ 'f_big':       "VOL.GRANDE",
+ 'f_folder':    "Questa.cartella",
+ # Su un disco rigido PC nuovo, lo mostra il PC: senza accenti
+ 'x_boot':      "Questo disco non ha il sistema: SYS C: da un floppy DOS. Premi un tasto.",
+ # Campi senza nome, in un archivio AppleWorks: segue un numero; senza accenti
+ 'x_field':     "Campo ",
+ # Che cos'e' un file, in a_cvnot
+ 'v_cvkinds':   ["WordPerfect 6 o successivo, o con una password", "Quattro Pro o Symphony", "Word (DOS)", "Word o Excel (Windows)", "ZIP"],
 }

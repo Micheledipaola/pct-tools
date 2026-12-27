@@ -549,8 +549,8 @@ rsumm    stz rkb                ; "Working memory: 768 KB"
          jsr dres
          lda rkb
          jsr ddec
-         lda #m_kb
-         jsr dcat
+         lda #$1131             ; " KB"
+         jsr dres
          lda #150
          jsr rline
          lda #rbuf+64

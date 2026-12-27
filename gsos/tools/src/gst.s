@@ -144,6 +144,8 @@ domenu   lda tdata              ; the item
          beq :ny
          rts
 :ny      lda #A_NOTYET
+         jmp alert
+
 quit     pea 1                  ; ShutDownTools (ref is a handle)
          lda ssref+2
          pha

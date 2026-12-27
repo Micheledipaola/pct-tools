@@ -6,7 +6,6 @@
 
 DV       = 32                   ; a value: length byte + 31
 DROWS    = 9
-RP       = $F0                  ; our direct page: a long pointer
 
 diag     jsr WaitCursor
          jsr dgather
@@ -198,8 +197,8 @@ dgather  ldx #0                 ; all empty
          bra :nput
 :cogs    lda #m_cogs
 :nput    jsr dcat
-         lda #m_comma
-         jsr dcat
+         lda #$1133
+         jsr dres
          lda #$1101
          jsr dres
          lda deth
@@ -255,17 +254,17 @@ dgather  ldx #0                 ; all empty
          TOOL $1D02             ; TotalMem
          jsr kbytes
          jsr ddec
-         lda #m_kb
-         jsr dcat
-         lda #m_comma
-         jsr dcat
+         lda #$1131
+         jsr dres
+         lda #$1133
+         jsr dres
          pha
          pha
          TOOL $1B02             ; FreeMem
          jsr kbytes
          jsr ddec
-         lda #m_kb
-         jsr dcat
+         lda #$1131
+         jsr dres
          lda #$1104             ; " free"
          jsr dres
 * 8: the system
@@ -413,11 +412,11 @@ ddisk    lda vbuf
          lsr
          and #$003F
          jsr ddec
-         lda #m_mb
-         jmp dcat
+         lda #$1132
+         jmp dres
 :kb      jsr ddec
-         lda #m_kb
-         jmp dcat
+         lda #$1131
+         jmp dres
 :nf      lda #$1102
          jmp dres
 * dpart: the path in vbuf from X (to a + or the end, no spaces around) ->
@@ -523,26 +522,7 @@ dcat     tax                    ; a Pascal string of ours
          dec dcnt
          bne :l
 :r       rts
-dres     sta dtmp               ; rPString A, from the resource fork
-         pha
-         pha
-         pea $8006
-         pea 0
-         lda dtmp
-         pha
-         TOOL $0E1E             ; LoadResource
-         pla
-         sta RP+4
-         pla
-         sta RP+6
-         bcs :r
-         ldy #2
-         lda [RP+4],y
-         sta RP+2
-         lda [RP+4]
-         sta RP
-         lda [RP]
-         and #$00FF
+dres     jsr loadstr            ; rPString A, from the resource fork
          beq :r
          sta dcnt
          ldy #1
@@ -744,9 +724,6 @@ dnum     str '0'
 m_uth    str 'Uthernet II'
 m_cogs   str 'CoGS'
 m_pct    str 'PC Transporter'
-m_kb     str ' KB'
-m_mb     str ' MB'
-m_comma  str ', '
 m_dot    str '.'
 m_gsos   str 'GS/OS '
 bios1    dw 10

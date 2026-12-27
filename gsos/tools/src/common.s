@@ -1,6 +1,56 @@
 * GS Transporter Tools - what both segments use: each has its own copy, with
 * its own data, as routines and tables are reached with 16-bit addresses.
 * Standard File, alerts, the windows' frame and controls, small things.
+RP       = $F0                  ; our direct page: a long pointer, a handle
+* loadstr: rPString A of the resource fork: RP points to it, its length in A;
+* C set, and 0: it is not there
+loadstr  sta lt
+         pha
+         pha
+         pea $8006
+         pea 0
+         lda lt
+         pha
+         TOOL $0E1E             ; LoadResource
+         pla
+         sta RP+4
+         pla
+         sta RP+6
+         bcs :no
+         ldy #2
+         lda [RP+4],y
+         sta RP+2
+         lda [RP+4]
+         sta RP
+         lda [RP]
+         and #$00FF
+         clc
+         rts
+:no      lda #0
+         rts
+* getstr: rPString A as a C string at X, Y characters at most; its length in A
+getstr   stx gs_to
+         sty gs_max
+         jsr loadstr
+         cmp gs_max
+         bcs :n
+         sta gs_max
+:n       ldx gs_to
+         ldy #0
+         sep #$20
+:l       cpy gs_max
+         bcs :z
+         iny
+         lda [RP],y
+         sta: 0,x
+         inx
+         bra :l
+:z       lda #0
+         sta: 0,x
+         rep #$20
+         lda gs_max
+         rts
+
 * an alert from rAlertString A; returns the button in A
 alert    sta aid
          pha                    ; result
@@ -14,6 +64,15 @@ alert    sta aid
          pla
          rts
 
+* putfile with a name to start from that is rPString X
+putname  pha
+         txa
+         ldx #pnbuf+2
+         ldy #32
+         jsr getstr
+         sta pnbuf
+         pla
+         ldx #pnbuf
 * SFPutFile2: prompt rPString A, the name at X (class 1); C set: cancelled
 putfile  sta pf_prompt
          stx pf_name
@@ -168,6 +227,8 @@ upc      cmp #'a'
 * ---- their data ----
 pf_prompt dw 0
 pf_name  dw 0
+pnbuf    dw 0                   ; putname's: a GS/OS string
+         ds 34
 nsubs    dw 0
 subs     adrl 0,0,0,0,0,0,0,0,0,0
 sub0     ds 260
@@ -187,6 +248,8 @@ pathbuf  dw 260                 ; buffer size
 dsparm   dw 1
 dspath   adrl 0
 lt       dw 0
+gs_to    dw 0
+gs_max   dw 0
 swin     adrl 0
 stp      dw 0
 sid      dw 0

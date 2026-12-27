@@ -41,8 +41,8 @@ newdisk  stz nsubs
          rts
 :c       stx n_cyl
          lda #$1001             ; Save as...
-         ldx #nm_new
-         jsr putfile
+         ldx #$1009             ; "MSDOSVOL3"
+         jsr putname
          bcc :go
          rts
 :go      jsr wait
@@ -112,8 +112,8 @@ enlarge  lda #$1002             ; Open...
          bcc :l
          jmp :why
 :l       lda #$1003             ; Save as...
-         ldx #nm_big
-         jsr putfile
+         ldx #$100A             ; "BIGVOL"
+         jsr putname
          bcc :p
          jsr closeall
          jmp memfree
@@ -1149,14 +1149,32 @@ fsname   ldy #54
 * a boot sector for an empty disk (BUF zeroed): it only says there is no system
 bootnew  ldx #0
          ldy #0
-:c       lda bootimg,x          ; jump, name, the code and the message
+:c       lda bootimg,x          ; jump, name and the code
          sta [BUF],y
          inx
          inx
          iny
          iny
-         cpy #bootend-bootimg
+         cpy #bootmsg-bootimg
          bcc :c
+         lda #$100C             ; the message, then a new line (the 0 after
+         ldx #sub0              ; it is there already)
+         ldy #255
+         jsr getstr
+         sta cnt
+         ldx #0
+         ldy #bootmsg-bootimg
+         sep #$20
+:m       cpx cnt
+         bcs :me
+         lda sub0,x
+         sta [BUF],y
+         inx
+         iny
+         bra :m
+:me      rep #$20
+         lda #$0A0D
+         sta [BUF],y
          ldy #11                ; the BPB
          lda #512
          sta [BUF],y
@@ -1793,10 +1811,6 @@ sub1     ds 8
 sub2     ds 8
 plus     asc ' + '
 kwdisk   asc 'DISK ',00
-nm_new   dw 9
-         asc 'MSDOSVOL3'
-nm_big   dw 6
-         asc 'BIGVOL'
 typelist dfb 1,$6F
 path2    dw 0
          ds 260
@@ -1865,9 +1879,6 @@ bootimg  hex EB3C90
          hex FA31C08ED88ED0BC007CFBBE
          dw $7C00+bootmsg-bootimg
          hex AC08C07409B40EBB0700CD10EBF231C0CD16CD19
-bootmsg  asc 'This disk has no system: SYS C: from a DOS floppy. Press a key.'
-         hex 0D0A00
-bootend
-         ds 1
+bootmsg                         ; rPString $100C goes here
 cfbuf    ds 8192
 cfout    ds 8448

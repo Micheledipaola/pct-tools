@@ -183,11 +183,25 @@ RAM there.)
 
 ## Translations
 
-All the text — menus, alerts, window titles — is in the resource fork,
-built from `res/strings_en.py`. To translate: copy it to
+All the text is in the resource fork, built from `res/strings_en.py`:
+menus, alerts, windows, and also what the program puts together or writes in
+files (units, the names proposed when saving, the message on a new PC hard
+disk, the names of unnamed fields). To translate: copy it to
 `res/strings_xx.py`, translate the right-hand sides, and build with
 `./build.sh xx`. Italian is there (`./build.sh it`). The program itself
-does not change.
+does not change. `src/common.s` reads a text by its ID (`loadstr`, `getstr`).
+
+`res/check.py` stops the build and says what is wrong: a string that is
+missing, a list with a line too few, an alert without its `*0` or a button,
+a proposed name that is not a ProDOS name or is too long, accents where the
+PC or AppleWorks would show another sign. It does not measure the windows:
+their places are fixed, so look at each of them, and keep labels about as
+long as the English ones. The characters are the Mac's Roman set (western
+European languages).
+
+Left in the code, as they are the same in every language: names of products
+(PC Transporter, CoGS, Uthernet II, GS/OS), the words of `GST.CONFIG`, the
+endings of converted files (`.TXT`, `.TEACH`) and the commands of RTF.
 
 ## Icons
 

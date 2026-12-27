@@ -1,5 +1,6 @@
 # GS Transporter Tools - English text. To translate: copy this file to
-# strings_xx.py, translate the right-hand sides, build with LANG=xx.
+# strings_xx.py, translate the right-hand sides, build with ./build.sh xx
+# (res/check.py then tells what is missing or does not fit).
 # In menus a leading space and a trailing space frame the title.
 # Alerts: "<size><icon><sep><text><sep><buttons>" (the third character
 # separates; we use |) - size 0-9, icon 0 none,
@@ -73,7 +74,7 @@ S = {
  'a_notyet':    "73|This is not ready yet: it comes in a later version.|^#0",
 
  'i_enlarge':   "Enlarge Disk...",
- 'p_new':       "Save the new PC hard disk as:",
+ 'p_new':       "Save the new disk as:",
  'p_old':       "The PC hard disk to enlarge:",
  'p_big':       "Save the bigger disk as:",
  'a_newsize':   "84|How big should the new PC hard disk be?\r\r"
@@ -159,4 +160,18 @@ S = {
  't_nomap':     "(no chip map for this card)",
  'l_vid':       'PC screen:',
  'v_items':     ['Super Hi-Res', 'Color Switch', 'Auto'],
+ # Texts that the program puts together, or writes in files
+ 'u_kb':        " KB",
+ 'u_mb':        " MB",
+ 'u_sep':       ", ",
+ # Names that a Save dialog starts from (f_big and f_new: 13 characters)
+ 'f_new':       "MSDOSVOL3",
+ 'f_big':       "BIGVOL",
+ 'f_folder':    "This.folder",
+ # On a new PC hard disk, shown by the PC: no accents
+ 'x_boot':      "This disk has no system: SYS C: from a DOS floppy. Press a key.",
+ # Fields without a name, in an AppleWorks data base: a number follows; no accents
+ 'x_field':     "Field ",
+ # What a_cvnot says a file is
+ 'v_cvkinds':   ["WordPerfect 6 or later, or with a password", "Quattro Pro or Symphony", "Word (DOS)", "Word or Excel (Windows)", "ZIP"],
 }

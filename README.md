@@ -99,7 +99,11 @@ Corrected after 0.8 (tried in EmuBuddy only; in the volume below, whose
   DOS names of long names changed when files were added, names with a `/`
   could not be opened;
 - PRODRIVE 1.3: `DEL *.TXT` on the shared folder left every other file, on
-  ProDOS too.
+  ProDOS too;
+- GS Transporter Tools (in volumes whose `/BUILD` is of 27 December or later;
+  on a volume you have, replace `GST/GST.TOOLS`): *New Launcher…*, which is
+  not ready yet, closed the Tools instead of saying so; every text to translate is now in the resource fork
+  ([how to translate](gsos/tools/README.md#translations)).
 
 Corrected in 0.8:
 

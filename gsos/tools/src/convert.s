@@ -210,7 +210,11 @@ cvfail   lda cverr
          jmp alert
 :2b      cmp #$FFFD
          bne :3
-         lda cvkind
+         lda cvkind             ; *0 = what it is
+         ldx #sub0
+         ldy #255
+         jsr getstr
+         lda #sub0
          sta subs
          lda pbank
          sta subs+2
@@ -627,7 +631,7 @@ cvmix    hex 010101010000000001010000000000000001010000000000000001
          hex 010101010101010101000000000000
 
 * a format that is known but not converted yet: C set, cverr = $FFFD and its
-* name in cvkind
+* name in cvkind (an rPString)
 cvmagic  lda sfgood+2           ; by the file type: AppleWorks's others
          ldx #10
          cmp #$0019
@@ -723,18 +727,14 @@ cvmagic  lda sfgood+2           ; by the file type: AppleWorks's others
          rts
 :no      clc
          rts
-cvmags   dw kn_wp,$57FF,$4350
-         dw kn_wk,$0000,$0002
-         dw kn_word,$BE31,$0000
-         dw kn_word,$BE32,$0000
-         dw kn_doc,$CFD0,$E011
-         dw kn_zip,$4B50,$0403
+* (rPString, the first four bytes)
+cvmags   dw $1141,$57FF,$4350
+         dw $1142,$0000,$0002
+         dw $1143,$BE31,$0000
+         dw $1143,$BE32,$0000
+         dw $1144,$CFD0,$E011
+         dw $1145,$4B50,$0403
          dw 0
-kn_wp    asc 'WordPerfect 6 or later, or with a password',00
-kn_wk    asc 'Quattro Pro or Symphony',00
-kn_word  asc 'Word (DOS)',00
-kn_doc   asc 'Word or Excel (Windows)',00
-kn_zip   asc 'ZIP',00
 * what to make first of 8 dBASE, 9 Lotus, 10, 11 AppleWorks
 cvtos    dw 7,6,8,8,0,0
 
